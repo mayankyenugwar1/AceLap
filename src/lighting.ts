@@ -10,7 +10,7 @@ export function evening(){
  const city=.12+.18*Math.cos(u*44)**2
  const c=[.045+t*city,.058+t*.19,.138+t*.29]
  if(v<.48)c.fill(.045)
- for(const [a,b,r,s,red,green,blue] of [[.16,.64,.11,.015,3,6,12],[.83,.59,.028,.102,8,.53,1],[.37,.79,.12,.019,12,10,8],[.59,.58,.012,.1,1,5,9],[.52,.53,.09,.006,6,1,.27],[.91,.77,.08,.023,4,5,7]]){
+ for(const [a,b,r,s,red,green,blue] of [[.16,.64,.11,.015,3,6,12],[.83,.59,.016,.08,5.2,.64,.34],[.37,.79,.12,.019,12,10,8],[.59,.58,.012,.1,1,5,9],[.52,.53,.09,.006,6,1,.27],[.91,.77,.08,.023,4,5,7]]){
  const f=Math.exp(-(((u-a)/r)**4+((v-b)/s)**4))
  c[0]+=f*red;c[1]+=f*green;c[2]+=f*blue
  }
@@ -42,16 +42,16 @@ export function streetLighting(scene:T.Scene,pos:(d:number,x?:number)=>T.Vector3
  }
  group.count=count;group.renderOrder=3;scene.add(group)
 }
-export function blossom(){
+export function blossom(autumn=false){
  const c=document.createElement('canvas');c.width=c.height=256
  const g=c.getContext('2d')!
  let seed=912;const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  for(let i=0;i<470;i++){
  const a=rand()*Math.PI*2,r=105*Math.sqrt(rand()),x=128+Math.sin(a)*r,y=128+Math.cos(a)*r
  for(let k=0;k<25;k++){
- g.fillStyle=['#82193b','#b02e5d','#f47598','#ffa8b1','#ffd6cf'][Math.floor(rand()*5)]
- g.fillRect(x+rand()*32-16,y+rand()*32-16,2+rand()*6,2+rand()*5)
+ g.fillStyle=(autumn?['#351c09','#793918','#cb7417','#f5bc53','#bc5715']:['#82193b','#b02e5d','#f47598','#ffa8b1','#ffd6cf'])[Math.floor(rand()*5)]
+ g.beginPath();g.ellipse(x+rand()*32-16,y+rand()*32-16,1+rand()*2,1.7+rand()*3,rand()*Math.PI,0,Math.PI*2);g.fill()
  }}
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
- return new T.MeshBasicMaterial({map,color:0xd6adb7,alphaTest:.42,side:T.DoubleSide})
+ return new T.MeshBasicMaterial({map,color:autumn?0xffe7af:0xa795a9,alphaTest:.42,side:T.DoubleSide})
 }

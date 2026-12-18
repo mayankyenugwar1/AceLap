@@ -1,1 +1,5 @@
 @media (width<=820px),(height<=520px){main{padding:3vh 3vw}nav{margin-top:2vh}main[data-screen=Garage] nav{width:25vw;margin-top:6vh}.ratings{display:none}.fleet{width:91%;bottom:1%;left:4%}.swatch{height:20px}button,button.primary{padding:.85vh 1vw;font-size:11px}header,footer{display:none}}@media (orientation:portrait){main[data-screen=Garage] nav{width:62vw;margin-top:3vh}.fleet span{font-size:8px}.fleet{bottom:6vh}}
+#grid{position:absolute;top:12%;left:50%;transform:translateX(-50%);font:800 11px Arial;letter-spacing:.14em;text-transform:uppercase;text-align:center;text-shadow:0 2px 6px #000;color:white}
+#grid div{margin:0 auto 8px;background:#080c18ed;border:1px solid #ffffff30;border-radius:18px;padding:7px 13px;width:max-content;display:flex;gap:10px}
+#grid i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 -3px 4px #0004}
+.ratings input[type=color]{height:32px;width:100%;padding:2px;cursor:pointer}

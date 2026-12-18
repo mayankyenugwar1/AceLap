@@ -19,7 +19,7 @@ export function wetLane(scene:T.Scene,geo:T.BufferGeometry,road:T.MeshStandardMa
  vec2 coord=vUv.xy/vUv.w+grit*vec2(.012,.056);
  vec2 blur=vec2(.0019,.003+.015*rough);
  vec4 base=(texture2D(tDiffuse,coord)*2.+texture2D(tDiffuse,coord+blur)+texture2D(tDiffuse,coord-blur))*.25;`)
- .replace('vec4( blendOverlay( base.rgb, color ), 1.0 )','vec4(base.rgb*1.12,.012+.295*(1.-smoothstep(.18,.66,rough)))')
+ .replace('vec4( blendOverlay( base.rgb, color ), 1.0 )','vec4(base.rgb*1.12,.025+.23*(1.-smoothstep(.18,.66,rough)))')
  let frame=0
  const render=r.onBeforeRender.bind(r)
  r.onBeforeRender=(...args)=>{if(quality===3||frame++%2===0){

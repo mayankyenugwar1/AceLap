@@ -21,13 +21,15 @@ export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number){
  if(n==='Headlamp'){m.emissive.set([0xb7f2ff,0xff8c0a,0x337aff][k.Lights||0]);m.color.copy(m.emissive)}
  if(n==='Paint'){
  if(finish===3){m.iridescence=1;m.iridescenceIOR=1.7;m.iridescenceThicknessRange=[180,510]}
- if(k.Stripes||k.Vinyl){
+ {
+ const scar=m.userData.scar={value:new T.Vector4(k.dx||0,.51,k.dz||0,k.Damage||0)}
  const stripe=[0,0xfff5dc,0x080c14,0xffb418][k.Stripes||0]
  const design=k.Vinyl||0
  m.customProgramCacheKey=()=>String(stripe)+'/'+design
  m.onBeforeCompile=(s:T.WebGLProgramParametersWithUniforms)=>{
- s.vertexShader='varying vec3 shell;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n shell=position;')
- s.fragmentShader='varying vec3 shell;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+ s.uniforms.scar=scar
+ s.vertexShader='uniform vec4 scar; varying vec3 shell;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n shell=position; transformed-=normal*scar.w*.056*(1.-smoothstep(.0,.62,length(shell-scar.xyz)));')
+ s.fragmentShader='uniform vec4 scar; varying vec3 shell;\n'+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
  float ax=abs(shell.x), z=shell.z, y=shell.y;
  if(${stripe?'true':'false'} && ax>.032 && ax<.158 && y>.53)diffuseColor.rgb=vec3(${new T.Color(stripe).toArray().map(v=>v.toFixed(5)).join(',')});
@@ -36,7 +38,12 @@ export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number){
  if(${design}==1 && abs(q-.52)<.095) diffuseColor.rgb=vec3(.93,.89,.74);
  if(${design}==2 && mod(z+y*1.45, .62)<.22 && y<.77) diffuseColor.rgb=vec3(.015,.022,.04);
  if(${design}==3 && abs(y-.42)<.098) diffuseColor.rgb=abs(y-.42)<.055?vec3(.04,.11,.32):vec3(.96,.58,.15);
- }`)
+ }
+ float dirt=fract(sin(dot(floor(shell*115.),vec3(74.7,12.5,6.4)))*4253.6);
+ float hit=scar.w*(1.-smoothstep(.06,.98,length((shell-scar.xyz)*vec3(1.,2.7,1.))));
+ float scratch=smoothstep(.76,.94,sin(y*310.+sin(9.*z+shell.x*13.)+dirt*.8));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.14,.093,.065),scar.w*(1.-smoothstep(.1,.55,y))*dirt);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.205,.19),hit*(.26+scratch*.74));`)
  }
  }
  }

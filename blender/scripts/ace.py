@@ -428,6 +428,27 @@ def generate():
                 y+=max(0,y-.83)*math.exp(-((abs(z)-1.37)/.49)**2)*[.09,.24,.35,.09,.18,-.2,.07,-.06][variant]
             vertex.co=(x,-z,y)
         ob.data.update()
+    reverse=material('ReverseLamp',(.27,.31,.35),.22,.16)
+    for side in [-1,1]:
+        block('Reverse bezel',(side*.394,.554,-2.281),(.175,.05,.062),black,body,.008)
+        block('Reverse lens',(side*.394,.554,-2.314),(.149,.029,.009),reverse,body,.004)
+        for j in range(4):
+            block('Lens rib',(side*(.34+.035*j),.554,-2.319),(.004,.025,.002),rotor,body,.001)
+        block('Harness guide',(side*.38,1.045,-.197),(.158,.039,.028),black,body,.009)
+        for d in [-1,1]:
+            link('Shoulder belt',(side*.38+d*.054,1.042,-.181),(side*.38+d*.118,.87,-.151),.017,accent,body)
+    block('Dashboard',(0,.868,.391),(1.36,.128,.298),dark,body,.04)
+    block('Instrument binnacle',(.36,.952,.33),(.332,.081,.121),black,body,.025)
+    for j in range(9):
+        block('Shift LED',(.266+j*.023,.947,.265),(.014,.009,.008),silver if j<6 else accent,body,.002)
+    def rimpoint(i):
+        t=i*pi/16
+        return (.36+.145*cos(t),.954+.129*sin(t),.143+.038*sin(t))
+    for j in range(32):
+        link('Leather rim',rimpoint(j),rimpoint(j+1),.016,black,body)
+    for j in [0,16,24]:
+        link('Wheel spoke',(.36,.954,.143),rimpoint(j),.014,silver,body)
+    block('Hub',(.36,.954,.143),(.092,.077,.048),dark,body,.016)
     bpy.context.scene.render.fps=60
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(source))

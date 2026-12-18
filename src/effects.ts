@@ -88,3 +88,27 @@ export function optics(r:T.WebGLRenderer){
  const auto=r.autoClear;r.autoClear=false;r.render(screen,cam);r.autoClear=auto
  }
 }
+
+export function sparks(scene:T.Scene){
+ const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(72*6),3)
+ geo.setAttribute('position',pos)
+ const streaks=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xffb051,transparent:true,blending:T.AdditiveBlending,depthWrite:false}))
+ streaks.frustumCulled=false;scene.add(streaks)
+ const pool=Array.from({length:72},()=>({v:new T.Vector3(),at:new T.Vector3(),ttl:0}))
+ let cursor=0
+ return (dt:number,p:import('./race').Driver,y:number,emit:boolean,hit:boolean)=>{
+ if(emit)for(let i=0;i<(hit?26:4);i++){
+ const s=pool[cursor++%pool.length]
+ s.at.set(p.hx,y+.31,p.hz);s.ttl=.13+Math.random()*.28
+ s.v.set(Math.random()*5-2.5,.8+Math.random()*3,Math.random()*5-2.5)
+ s.v.x+=p.vx*.21;s.v.z+=p.vz*.21
+ }
+ let n=0
+ for(const s of pool)if((s.ttl-=dt)>0){
+ s.v.y-=14*dt;s.at.addScaledVector(s.v,dt)
+ const l=Math.min(.026,s.ttl*.2),{x,y,z}=s.at
+ pos.setXYZ(n++,x,y,z);pos.setXYZ(n++,x-s.v.x*l,y-s.v.y*l,z-s.v.z*l)
+ }
+ streaks.visible=n>0;geo.setDrawRange(0,n);pos.needsUpdate=true
+ }
+}

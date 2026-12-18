@@ -22,7 +22,7 @@ export function pavement(index:number){
  for(let i=0;i<512*512;i++){
  const x=(i%512)*Math.PI/256,y=(i>>9)*Math.PI/256
  const pool=Math.sin(3*x+Math.cos(9*y)+Math.sin(7*x))+Math.sin(4*y+2*x+Math.sin(6*y))+.46*Math.sin(x*18+y*27)
- const r=index?193+random()*59:Math.min(240,Math.max(50,149+pool*61+random()*45))
+ const r=index?193+random()*59:Math.min(240,Math.max(50,149+pool*46+random()*45))
  const dx=data.data[4*i]-data.data[((i+1)%262144)*4],dy=data.data[4*i]-data.data[((i+512)%262144)*4]
  a.data.set([128+dx,128+dy,239,255],4*i);b.data.set([255,r,0,255],4*i)
  }
@@ -34,7 +34,7 @@ export function pavement(index:number){
 }
 export function sky(scene:T.Scene,index:number){
  const ctx=canvas(1024,512),gradient=ctx.createLinearGradient(0,0,0,512)
- const colors=[['#02051b','#162e4b','#8394ac'],['#175585','#7caecc','#ffcc93'],['#174878','#75aed1','#e8f7ff']][index]
+ const colors=[['#02051b','#162e4b','#8394ac'],['#175585','#7caecc','#ffcc93'],['#174878','#75aed1','#e8f7ff'],['#644f52','#f1a657','#ffefb4']][index]
  gradient.addColorStop(0,colors[0]);gradient.addColorStop(.39,colors[1]);gradient.addColorStop(.51,colors[2])
  ctx.fillStyle=gradient;ctx.fillRect(0,0,1024,512)
  for(let i=0;i<180;i++){
@@ -42,9 +42,14 @@ export function sky(scene:T.Scene,index:number){
  ctx.fillStyle=index?'#fff6de12':'#ceeaffc0'
  ctx.beginPath();ctx.ellipse(x,y,index?6+22*Math.sin(i)**2:.7,index?1.6:.7,0,0,Math.PI*2);ctx.fill()
  }
+ if(index===3){
+ const halo=ctx.createRadialGradient(286,226,0,286,226,175)
+ halo.addColorStop(0,'#ffffed');halo.addColorStop(.24,'#fff086db');halo.addColorStop(1,'#ffc25100')
+ ctx.fillStyle=halo;ctx.fillRect(0,0,1024,512)
+ }
  const sun=ctx.createRadialGradient(286,226,3,286,226,58)
  sun.addColorStop(0,'#fffde6');sun.addColorStop(.08,'#fff6df');sun.addColorStop(.1,'#ffdfa3a3');sun.addColorStop(1,'#ffffff00')
- ctx.fillStyle=sun;ctx.fillRect(0,0,1024,512)
+ ctx.fillStyle=index?sun:"transparent";ctx.fillRect(0,0,1024,512)
  const map=new T.CanvasTexture(ctx.canvas);map.colorSpace=T.SRGBColorSpace
  const dome=new T.Mesh(new T.SphereGeometry(740,48,32),new T.MeshBasicMaterial({map,side:T.BackSide,fog:false,toneMapped:false,depthWrite:false}))
  dome.renderOrder=-5;dome.onBeforeRender=(_,__,camera)=>{dome.position.copy(camera.position)}

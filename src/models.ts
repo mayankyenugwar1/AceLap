@@ -50,13 +50,13 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
   for(const x of [-.794,-.598,.598,.794]){
    const outlet=kit.PipeKit?-2.324:-2.298
    const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
-    blending:T.AdditiveBlending,uniforms:{phase:{value:0},intensity:{value:0}},
+    blending:T.AdditiveBlending,uniforms:{fire:{value:0},phase:{value:0},intensity:{value:0}},
     vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;uniform float phase,intensity;
+    fragmentShader:`varying vec2 v;uniform float fire,phase,intensity;
     void main(){
      float z=v.y;float core=1.-smoothstep(.0,.75,z);
      float ripple=.82+.14*sin(phase+z*19.)+.04*cos(z*46.-phase);
-     vec3 col=mix(vec3(.028,.22,1.),vec3(.54,.91,1.),core*core);
+     vec3 col=fire>.5?vec3(1.,.29,.045):mix(vec3(.028,.22,1.),vec3(.54,.91,1.),core*core);
      gl_FragColor=vec4(col,intensity*(1.-z)*ripple*.74);
     }`})
    const plume=new T.Mesh(new T.CylinderGeometry(.003,.068,1,12,5,true).translate(0,.5,0),material)
@@ -142,24 +142,44 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  const steering=mesh(cockpit,new T.TorusGeometry(.185,.025,8,32),black,.32,.865,.345)
  box(steering,0x424758,.35,.043,.038,0,0,0)
  for(const s of [-1,1])box(cockpit,black,.065,1.45,.086,s*.76,1.1,.69).rotation.x=-.77
- function animate(speed=0,turn=0,brake=false,boost=0,roll=0,pitch=0,inside=false){
+ const reverse=root.getObjectByName('ReverseLamp') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+ if(imported)dress(root,kit,plate,finish,rim)
+ const paintMesh=root.getObjectByName('Paint') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+ const scar=paintMesh?.material.userData.scar?.value as T.Vector4
+ const reflection=new T.Group()
+ if(imported)for(const x of [-.64,.64]){
+ const patch=mesh(reflection,new T.PlaneGeometry(1.12,3.1),0xff2411,x,.041,-2.81,true)
+ patch.rotation.x=-Math.PI/2;patch.renderOrder=3
+ Object.assign(patch.material,{map:feather(),depthWrite:false,transparent:true,blending:T.AdditiveBlending})
+ }
+ const flare=new T.PointLight(0x338bff,0,2.4)
+ flare.position.set(0,.36,-2.45)
+ function animate(speed=0,turn=0,brake=false,boost=0,roll=0,pitch=0,inside=false,pop=0,curb=0){
+ if(reflection.parent)for(const m of reflection.children)if(m instanceof T.Mesh)m.material.opacity=brake?.42:.084
+ if(reverse)reverse.material.emissive.setHex(speed<0?0xe2edff:0)
+ if(flare.parent){flare.intensity=boost*2+pop;flare.color.setHex(boost>.1?0x338bff:0xff7834)}
+ const overrun=pop>0&&boost<.05
+ if(overrun)boost=pop*.52
  chassis.visible=!inside;cockpit.visible=inside;steering.rotation.z=turn*3
- chassis.position.y=[0,-.025,.048][kit.Ride||0]-Math.abs(roll)*.17-Math.abs(pitch)*.14;chassis.rotation.z=roll;chassis.rotation.x=-pitch
+ chassis.position.y=curb*.012*Math.sin(performance.now()*.064)+[0,-.025,.048][kit.Ride||0]-Math.abs(roll)*.17-Math.abs(pitch)*.14;chassis.rotation.z=roll;chassis.rotation.x=-pitch
 
- wheels.forEach(w=>{w.rotation.order='YXZ';w.rotation.x=(w.rotation.x+speed/.38)%(2*Math.PI);if(w.position.z>0)w.rotation.y=turn})
+ wheels.forEach(w=>{const onCurb=curb&&Math.sign(w.position.x)===-Math.sign(curb)
+ const lift=onCurb?.055:0
+ w.position.y+=(.38+lift-w.position.y)*(1-Math.exp(-Math.abs(speed)*5))
+ w.rotation.order='YXZ';w.rotation.x=(w.rotation.x+speed/.38)%(2*Math.PI);if(w.position.z>0)w.rotation.y=turn})
  if(imported)imported.brake.emissiveIntensity=brake?5:1.1
  tails.forEach(m=>m.color.set(brake?0xff9282:0xff0033));jets.forEach((m,i)=>{
   m.visible=boost>.012
   if(!m.visible)return
   const phase=performance.now()*.042+i*7
   if(m.material instanceof T.ShaderMaterial){
-   m.material.uniforms.phase.value=phase;m.material.uniforms.intensity.value=boost
+   m.material.uniforms.fire.value=+overrun;m.material.uniforms.phase.value=phase;m.material.uniforms.intensity.value=boost
    m.scale.y=(.39+.065*Math.sin(phase)+.038*Math.sin(phase*.49))*boost
   }else if(imported&&m.material instanceof T.Material)m.material.opacity=boost*(.8+.17*Math.sin(phase))
   else m.scale.y=.55*boost
  })
  }
- if(imported)dress(root,kit,plate,finish,rim)
+
  const small:T.Mesh[]=[],medium:T.Mesh[]=[]
  root.traverse(o=>{
  if(!(o instanceof T.Mesh))return
@@ -172,5 +192,5 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  for(const o of medium)o.visible=distance<49+quality*13
  root.visible=root.visible&&distance<245
  }
- animate();return {root,animate,detail,chassis,rear:wheels.filter(w=>w.position.z<0)}
+ animate();return {root,reflection,cockpit,scar,flare,animate,detail,chassis,rear:wheels.filter(w=>w.position.z<0)}
 }

@@ -53,9 +53,14 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  index=site===3||site===6?0:site>=4?1:index
  const {pos,dir}=path,length=site===7?480:path.length
  const sun=light(scene,site===3||site===6?1:index)
- addSky(scene,site===3?1:site>=4?2:index)
+ if(site===3){
+ scene.fog=new T.FogExp2(0xf4b568,.0085)
+ sun.color.setHex(0xffc274);sun.intensity=3.5
+ }
+ addSky(scene,site===3?3:site>=4?2:index)
  scene.environmentIntensity=index?.31:.58
- const asphalt=pavement(site===0?0:1)
+ const asphalt=pavement(site===0||site===3?0:1)
+ if(site===3){asphalt.color.setHex(0x796852);asphalt.envMapIntensity=.39}
  const center=Array.from({length:Math.ceil(length/6)},(_,i)=>pos(i*6))
  const clear=(p:T.Vector3,r:number)=>center.every(v=>(p.x-v.x)**2+(p.z-v.z)**2>(r+11)**2)
  
@@ -81,7 +86,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  for(let i=0;i<=n;i++)uv.push(0,i/n*Math.round(length/14),1,i/n*Math.round(length/14))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  const road=mesh(scene,g,c)
- if(w===14){road.material.dispose();road.material=asphalt;if(site===0)wetLane(scene,g,asphalt,quality)}
+ if(w===14){road.material.dispose();road.material=asphalt;if(site===0||site===3)wetLane(scene,g,asphalt,quality)}
  else if(road.material instanceof T.MeshStandardMaterial){road.material.roughness=.95;road.material.metalness=0}
  road.material.side=T.DoubleSide;road.receiveShadow=true
  }
@@ -162,7 +167,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  if(s>0&&i%16===0)banner(scene,here(10.5,2),a,'APEX   /   MOTORSPORT',5,'#ffcc61')
  }
  if(index===0){
- const tunnel=i>=90&&i<137
+ const tunnel=site===0&&i>=90&&i<137
  const sector=Math.floor(d/165)%4
  const trim=site===3?0xd49038:[0xf67451,0x69dcff,0xffbc72,0xbad2ed][sector]
  if(i%6===2){
@@ -240,14 +245,18 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  }
  if(i%24===0)banner(scene,here(s*15.08,7.04),a-s*Math.PI/2,['ACELAP','EAST   /   02','MARINA','NORTH   LOOP'][sector],9,'#ffdeb1')
  }
- if(i%9===0&&clear(here(s*12.62,0),1)){
+ if(i%9===0&&!(i>7&&i<25&&s===-1)&&clear(here(s*12.62,0),1)){
  const tree=s*12.62
+ if(site===3){
+ for(const fork of [-1,1])add(0x473023,here(tree+fork*.62,4.1),.2,3.2,.2,a,17,fork*.48)
+ for(let j=0;j<24;j++)add(j%2?0xbb5e17:0x985021,here(s*(4.1+rand()*5.6),.034).addScaledVector(t,rand()*9),.074,.009,.128,j,0,.06)
+ }
  add(0x232431,here(tree,.39),1.5,.84,2.7,a)
  add(0x553e37,here(tree,3.1),.34,5.1,.34,a,17)
  if(site===3||sector%2===0&&s===-1){
  for(let k=0;k<8;k++){
  const b=a+k*2.4
- add(site===3?(k%2?0xe98121:0xb93912):k%2?0xf39da6:0xc6507a,here(tree,4.84+k%3*.54+Math.sin(i)*.49).add(new V(Math.cos(b)*1.1,0,Math.sin(b)*1.1)),3.2,2.66,1,b,site===3?3:16)
+ add(site===3?(k%2?0xe98121:0xb93912):k%2?0xf39da6:0xc6507a,here(tree,4.84+k%3*.54+Math.sin(i)*.49).add(new V(Math.cos(b)*1.1,0,Math.sin(b)*1.1)),site===3?4.6+Math.sin(i*7+k):3.2,site===3?4.6+Math.sin(i+k):2.66,1,b,16)
  }
  }else for(let k=0;k<7;k++){
  const b=a+k*2.4
@@ -275,7 +284,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  add(0x353748,here(0,8),28,1.36,6,a,20)
  add(0x232534,here(0,9.4),28,1.6,5,a)
  for(let j=-12;j<=12;j+=2)add(0xffd39f,here(j,9.4).addScaledVector(t,-2.55),1.72,.83,.09,a,1)
- banner(scene,here(0,8.38).addScaledVector(t,-3.19),a,'///   ACELAP    /    NIGHT  SERIES   ///',13,'#ffd5cf')
+ banner(scene,here(0,8.38).addScaledVector(t,-3.19),a,site===3?'ACELAP    /    FOUNDRY  MILE':site===6?'ACELAP    /    GLASS  QUARTER':'ACELAP    /    NIGHT  SERIES',13,'#ffd5cf')
  for(const j of [-2,0,2])add(0xfff6dd,here(0,7.25).addScaledVector(t,j),19,.12,.1,a,1)
  }
  }
@@ -322,7 +331,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  if(clear(p,20))add(0xffffff,p,19,h,21,a,8+i%4)
  }
  if(index!==0&&site!==4)for(let i=0;i<80;i++){
- const a=i*.07854,h=50+rand()*155
+ const a=i*.07854,h=42+rand()*(site===7?65:142)
  const summit=new V(150+510*Math.sin(a),h*.32,80+510*Math.cos(a))
  add(site===5||site===7?0x64846a:index===1?0xad502e:0x536984,summit,110,h,110,a,2)
  if(index===2)add(0xe9faff,summit.clone().add(new V(0,h*.36,0)),32,h*.29,32,a,2)
@@ -337,8 +346,18 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  }
  batches.forEach((list,key)=>{
  const [color,type]=key.split(',').map(Number)
- const m=new T.InstancedMesh(type>=8?infrastructure(type):type>=6?terrainShape(type):type===4?new T.CylinderGeometry(.89,1,1,7):type===3?new T.IcosahedronGeometry(1,1):type===2?new T.ConeGeometry(1,1,7):new T.BoxGeometry(),type===16?blossom():type===20?concrete():type>=8&&type<16?frontage(type):type===5?towerSkin():type===1?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.94,flatShading:true}),list.length)
- if(type===1||type>=8&&type<=16||type===20)m.layers.enable(1);if(type===19)m.material.side=T.DoubleSide; m.castShadow=index===2&&type===7;list.forEach((v,i)=>m.setMatrixAt(i,v));scene.add(m)
+ const m=new T.InstancedMesh(type>=8?infrastructure(type):type>=6?terrainShape(type):type===4?new T.CylinderGeometry(.89,1,1,7):type===3?new T.IcosahedronGeometry(1,1):type===2?ridge():new T.BoxGeometry(),type===16?blossom(site===3):type===20?concrete():type>=8&&type<16?frontage(type):type===5?towerSkin():type===1?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.94,flatShading:true}),list.length)
+ if(type===1||type>=8&&type<=16||type===20)m.layers.enable(1);if(type===19)m.material.side=T.DoubleSide; m.castShadow=(index===2&&type===7)||(site===3&&type===16);list.forEach((v,i)=>m.setMatrixAt(i,v));scene.add(m)
  })
  return sun
+}
+function ridge(){
+ const g=new T.CylinderGeometry(.12,1,1,19,7,true)
+ const p=g.attributes.position
+ for(let i=0;i<p.count;i++){
+ const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+ const r=1+.19*Math.sin(x*15+z*6)+.12*Math.sin(z*24-y*7)
+ p.setXYZ(i,x*r+y*.32,y+(.5+y)*(.089*Math.sin(x*23)+.064*Math.sin(z*31+x*24)),z*r)
+ }
+ g.computeVertexNormals();return g
 }

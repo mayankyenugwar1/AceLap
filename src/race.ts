@@ -5,6 +5,7 @@ export const modes=['Quick Race','Time Trial','Free Drive','Championship','Sprin
 export const paints=['#ed2247','#04dcff','#ffac19','#925bff','#eaeffc','#61ff99','#274daa','#4a505a','#145342']
 // speed, acceleration, steering, brakes, boost capacity, price
 export const specs=[[67,16,1,29,4,0],[79,14,.91,31,4,600],[72,22,1.04,32,5,1000],[70,18,1.25,27,6,1300],[80,21,1.12,36,7,2000],[74,19,1.16,32,5,1600],[83,23,.945,33,5,2100],[86,21,1.08,37,6,2650],[89,23,1.05,36,5,0],[78,21,1.23,34,7,0],[84,24,1.29,39,6,0]]
+export const redlines=[7500,7300,8100,7750,8700,7800,6750,7550,8800,8150,9000]
 export const rivals=['Reed','Echo','Nila','Dax','Iris','Juno','Kade','Ember','Milan','Sora','Reva','Jett','Mira','Axel','Vale']
 export const rivalCar=(stage:number)=>[0,1,5,2,3,4,1,5,6,2,7,3,6,4,7][stage]
 export const stages=[3,0,1,2,4,5,6,3,1,4,0,2,5,6,3]
@@ -47,6 +48,17 @@ class Road {
 export class Driver {
  stats:number[];traction=1;splits:number[]=[];reverseUntil=0;id:number;model:number;tank:number
  X=0;Z=0;vx=0;vz=0;heading=0;omega=0;roadAngle=0
+ event=0;kind='';force=0;hx=0;hz=0;cool=0;pop=0;curb=0
+ strike(kind:string,force:number,x:number,z:number){
+ if(this.cool>0&&force<this.force*1.7)return
+ this.cool=.19;this.kind=kind;this.force=force;this.hx=x;this.hz=z;this.event++
+ if(force>2){
+ this.impact=Math.min(.32,.075+force*.017)
+ this.chain=0;this.combo=1
+ this.rollRate+=clamp(((x-this.X)*Math.cos(this.heading)+(z-this.Z)*Math.sin(this.heading))*force*.043,-.83,.83)
+ this.pitchRate+=clamp(((z-this.Z)*Math.cos(this.heading)-(x-this.X)*Math.sin(this.heading))*force*.02,-.58,.58)
+ }
+ }
  rearSlip=0;boostFX=0;driftFX=0
  get squeal(){
   const loss=Math.max(Math.abs(this.slip)-.122,this.rearSlip-.145)
@@ -83,7 +95,7 @@ export class Race {
  const p=this.road.sample(d,x)
  c.X=p.x;c.Z=p.z;c.heading=c.roadAngle=p.heading;c.d=d;c.x=x
  c.rearSlip=c.boostFX=c.driftFX=c.delta=c.input=c.pass=c.side=c.latAccel=c.accel=0;c.lane=x;c.boosting=c.sliding=c.braking=false
- c.contact=c.impact=c.shift=0;c.gear=1;c.prevX=c.X;c.prevZ=c.Z;c.prevD=d;c.prevHeading=c.heading;c.reverseWait=c.loose=c.pitch=c.roll=c.rollRate=c.pitchRate=0
+ c.cool=c.pop=c.curb=c.contact=c.impact=c.shift=0;c.gear=1;c.prevX=c.X;c.prevZ=c.Z;c.prevD=d;c.prevHeading=c.heading;c.reverseWait=c.loose=c.pitch=c.roll=c.rollRate=c.pitchRate=0
  c.v=c.vx=c.vz=c.wheel=c.omega=c.slip=c.stuck=0
  }
  recover(c:Driver){
@@ -152,9 +164,11 @@ export class Race {
  const g=c.gear
  if(v>ratios[g]&&g<8)c.gear++
  else if(g>1&&v<ratios[g-1]*.82)c.gear--
- if(c.gear!==g)c.shift=.095
+ if(c.gear!==g){c.shift=.095;if(c.rpm>4000)c.pop=.112}
  }
- c.rpm=clamp(950+v/ratios[c.gear]*6650,900,7900)
+ const redline=redlines[c.model]
+ const idle=900+8*c.model+23*Math.sin(this.time*11+c.model)
+ c.rpm=clamp(idle+v/ratios[c.gear]*(redline-1100),850,redline)
  const draft=this.cars.some(o=>o!==c&&!o.finish&&o.d>c.d+4&&o.d<c.d+17&&Math.abs(o.x-c.x)<1.6)
  const torque=(1-.255*clamp((v-22)/18,0,1))*cfg.acceleration*(acc/16)**.65*(.92+.13*Math.sin(c.rpm/2530))*(c.shift?.62:1)
  const decel=cfg.braking*brakes/29*(1-.075*Math.abs(c.wheel))
@@ -218,13 +232,18 @@ export class Race {
  const friction=Math.min(.12,speed*.0035)
  c.vx=(c.vx-(1+bounce)*nx*speed)*(1-friction)
  c.vz=(c.vz-(1+bounce)*nz*speed)*(1-friction)
- if(fresh&&speed>2){c.omega=c.omega*.36-s*Math.min(.34,speed*.017)*Math.sign(c.v);c.impact=.28}
+ if(fresh&&speed>2){c.omega=c.omega*.36-s*Math.min(.34,speed*.017)*Math.sign(c.v)}
+ const extent=9.96-limit
+ const along=1.14*Math.sign(s*Math.sin(c.yaw))*Math.cos(c.yaw)-s*1.04*Math.sin(c.yaw)
+ c.hx=c.X+nx*extent-along*Math.sin(c.roadAngle)
+ c.hz=c.Z+nz*extent+along*Math.cos(c.roadAngle)
+ if(fresh&&speed>.65)c.strike('wall',speed,c.hx,c.hz)
  c.contact=.08
  }
  }
  collide(a:Driver,b:Driver){
  if(a.finish||b.finish||Math.abs(a.X-b.X)>5||Math.abs(a.Z-b.Z)>5)return
- // Two contact circles per chassis. Impulses act along contact normals.
+ // Three contact circles per chassis. Impulses act along contact normals.
  for(const i of [-1.18,0,1.18])for(const j of [-1.18,0,1.18]){
  const dx=a.X-b.X-i*Math.sin(a.heading)+j*Math.sin(b.heading)
  const dz=a.Z-b.Z+i*Math.cos(a.heading)-j*Math.cos(b.heading)
@@ -238,12 +257,18 @@ export class Race {
  a.vx+=force*x;a.vz+=force*z;b.vx-=force*x;b.vz-=force*z
  a.omega-=i*force*.033*(Math.cos(a.heading)*x+Math.sin(a.heading)*z)
  b.omega+=j*force*.033*(Math.cos(b.heading)*x+Math.sin(b.heading)*z)
- if(speed>2)a.impact=b.impact=.3
+ if(speed>.65){
+ const hx=a.X-i*Math.sin(a.heading)-x*1.095,hz=a.Z+i*Math.cos(a.heading)-z*1.095
+ const kind=Math.abs(x*Math.cos(a.heading)+z*Math.sin(a.heading))>.65?'side':'bumper'
+ a.strike(kind,speed,hx,hz);b.strike(kind,speed,hx,hz)
+ }
  }
  }
  step(h:number,input:Input,difficulty:number){
  this.time+=h
  for(const c of this.cars)if(!c.finish){
+ c.cool-=h;c.pop=Math.max(0,c.pop-h)
+ c.curb=c.speed>5&&Math.abs(Math.abs(c.x)-6.12)<.24?1:0
  c.contact=Math.max(0,c.contact-h);c.impact=Math.max(0,c.impact-h)
  this.integrate(c,h,c.id?this.pilot(c,difficulty):input)
  }
