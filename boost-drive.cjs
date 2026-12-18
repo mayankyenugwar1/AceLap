@@ -1,5 +1,7 @@
 const pup=require(process.env.ACE_PUPPETEER||'puppeteer-core');
 (async()=>{
+process.argv[3]??=require('fs').readFileSync('play.url','utf8').trim()
+process.argv[5]??='drag'
 const chrome=process.argv[2]==='chrome'
 const browser=await pup.launch({executablePath:chrome?'C:/Program Files/Google/Chrome/Application/chrome.exe':'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,pipe:chrome,userDataDir:require("path").resolve(process.env.TEMP,"AceLapTest"+process.pid),args:['--disable-breakpad','--disable-crash-reporter','--disable-background-networking','--no-first-run','--disable-dev-shm-usage','--enable-unsafe-swiftshader']})
 try{
