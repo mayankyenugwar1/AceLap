@@ -76,7 +76,7 @@ main[data-screen="Garage"] nav{margin-top:8vh}
 main[data-screen="Garage"] nav button:not(.swatch){font-size:clamp(10px,1vw,16px);padding:.95vh 1vw}
 .fleet{width:88%;left:6%;gap:.46vw}
 .fleet button{min-width:0;flex:1;font-size:clamp(8px,.88vw,15px)}
-.fleet span{white-space:nowrap}
+.fleet span{white-space:nowrap}.fleet:has([data-car="10"]) span{white-space:normal;line-height:1.04;padding:.35em .12em}.fleet:has([data-car="10"]) button{grid-template-rows:1fr 2.9em;grid-template-columns:minmax(0,1fr)}
 .rival{padding:.53em;border-bottom:1px solid #ffffff1c}.rival span{float:right;color:#90c9dd}.current{background:#d9133c}
 main nav{max-height:72vh;overflow-y:auto;overflow-x:hidden;padding:0 .8em 1em;scrollbar-width:thin}
 main[data-screen="Garage"] nav{max-height:53vh}

@@ -1,10 +1,10 @@
 import {tune} from './tuning.ts'
-export const names=['Ace R1','Phantom GT','Vortex X','Nightblade','Apex RS','Vector 36','Ironvale V8','Solace GT']
+export const names=['Ace R1','Phantom GT','Vortex X','Nightblade','Apex RS','Vector 36','Ironvale V8','Solace GT','Vortex SVX','Bavarian M46 GTR','Falcon 992 RS']
 export const tracks=['Neon District','Desert Velocity','Alpine Rush','Foundry Mile','Marina Link','Crown Raceway','Glass Quarter']
 export const modes=['Quick Race','Time Trial','Free Drive','Championship','Sprint','Drift challenge','Drag strip','The Apex List']
 export const paints=['#ed2247','#04dcff','#ffac19','#925bff','#eaeffc','#61ff99','#274daa','#4a505a','#145342']
 // speed, acceleration, steering, brakes, boost capacity, price
-export const specs=[[67,16,1,29,4,0],[79,14,.91,31,4,600],[72,22,1.04,32,5,1000],[70,18,1.25,27,6,1300],[80,21,1.12,36,7,2000],[74,19,1.16,32,5,1600],[83,23,.945,33,5,2100],[86,21,1.08,37,6,2650]]
+export const specs=[[67,16,1,29,4,0],[79,14,.91,31,4,600],[72,22,1.04,32,5,1000],[70,18,1.25,27,6,1300],[80,21,1.12,36,7,2000],[74,19,1.16,32,5,1600],[83,23,.945,33,5,2100],[86,21,1.08,37,6,2650],[89,23,1.05,36,5,0],[78,21,1.23,34,7,0],[84,24,1.29,39,6,0]]
 export const rivals=['Reed','Echo','Nila','Dax','Iris','Juno','Kade','Ember','Milan','Sora','Reva','Jett','Mira','Axel','Vale']
 export const rivalCar=(stage:number)=>[0,1,5,2,3,4,1,5,6,2,7,3,6,4,7][stage]
 export const stages=[3,0,1,2,4,5,6,3,1,4,0,2,5,6,3]

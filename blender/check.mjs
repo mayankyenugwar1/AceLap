@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert'
 import {Box3,Vector3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 
-for(const model of ['AceR1','PhantomGT','VortexX','Nightblade','ApexRS','Vector36','Ironvale','Solace']){
+for(const model of ['AceR1','PhantomGT','VortexX','Nightblade','ApexRS','Vector36','Ironvale','Solace','VortexSVX','BavarianM46','Falcon992']){
 const raw=readFileSync(new URL('../assets/models/'+model+'.glb',import.meta.url))
 const {scene}=await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length),'')
 scene.updateMatrixWorld(true)

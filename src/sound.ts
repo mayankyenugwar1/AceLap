@@ -65,7 +65,7 @@ export function audio(speed:number,opt:Record<string,number>,p:Driver,cars:Drive
  level(master,opt.Master*opt.Sound/100);level(fx,opt.Effects/100);level(music,opt.Music/100)
  level(engine,opt.Engine/100);level(tires,opt.Tires/100);level(nitro,opt.Nitrous/100);level(environment,opt.Environment/100)
  level(echo,tunnel&&on?.24:0)
- const hz=(p.shift?.9:1)*p.rpm*[2,2.4,3.2,2.75,3.65,2.96,1.78,3.44][p.model]/60
+ const hz=(p.shift?.9:1)*p.rpm*[2,2.4,3.2,2.75,3.65,2.96,1.78,3.44,3.95,2.66,3.06][p.model]/60
  set(crank.frequency,hz);set(motor.frequency,hz*(boost?1.99:1.5))
  set(body.frequency,180+hz*1.8+Math.max(0,p.accel)*25+(boost?620:0))
  level(power,!on?0:p.shift?.049:boost?.135:p.braking?.06:.105)

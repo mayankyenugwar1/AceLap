@@ -1,7 +1,7 @@
 ﻿import {Race} from './src/race.ts'
 import {circuit} from './src/world.ts'
 import assert from 'node:assert/strict'
-for(const id of [0,1,2,3,4,5,6,7]){
+for(const id of [0,1,2,3,4,5,6,7,8,9,10]){
  const run=(turn,brake,nitro,gas=1)=>{
  const r=new Race(circuit(7),1,id),p=r.cars[0]
  const step=(turn,brake,nitro,gas)=>r.step(1/120,{turn,brake,nitro,gas},1)

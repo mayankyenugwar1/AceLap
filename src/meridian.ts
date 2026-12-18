@@ -64,9 +64,9 @@ export function meridian(paint:string,id=0,finish=0,rim=0){
   else o.userData.shared=true
   o.material=o.material.clone()
   if(o.name==='Paint'){o.material.color.set(paint);o.material.roughness=[.24,.67,.19,.2][finish];o.material.metalness=[.62,.18,.12,.55][finish];o.material.clearcoat=[.96,.035,1,1][finish];o.material.clearcoatRoughness=.105}
-  if(o.name==='Coachline')o.material.color.set([0xec1635,0xe7f2ff,0x121623,0xffb101,0x23ebfc,0xe3e7ff,0xffc620,0xcab685][id])
+  if(o.name==='Coachline')o.material.color.set([0xec1635,0xe7f2ff,0x121623,0xffb101,0x23ebfc,0xe3e7ff,0xffc620,0xcab685,0x121620,0xe4e8f0,0x171a23][id])
   if(o.name==='SmokeGlass'){o.material.transparent=true;o.material.opacity=.59;o.material.depthWrite=false}
-  if(o.name==='Forged')o.material.color.set([0,0xdce2eb,0xac733d,0x222531][rim]||[0x576374,0xbaccd8,0x242735,0xc38b4a,0x414958,0xb3c1ce,0x48474c,0xdbd6c1][id])
+  if(o.name==='Forged')o.material.color.set([0,0xdce2eb,0xac733d,0x222531][rim]||[0x576374,0xbaccd8,0x242735,0xc38b4a,0x414958,0xb3c1ce,0x48474c,0xdbd6c1,0x242734,0xdde2ec,0x24262a][id])
   if(o.parent?.name==='Body'){
    const pos=o.geometry.attributes.position
    if(o.name==='Carbon'){

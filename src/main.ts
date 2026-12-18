@@ -29,6 +29,8 @@ const defaults={stage:0,kits:names.map(()=>({} as Kit)),plates:names.map(()=>'AC
 let data:typeof defaults=JSON.parse(localStorage.getItem('ace.v1')||'null')||structuredClone(defaults)
 data.finishes??=names.map(()=>0);data.rims??=names.map(()=>0)
 data.stage??=0
+for(const id of [8,9,10])if(!data.owned.includes(id))data.owned.push(id)
+if(data.paint.length<10)data.paint.splice(8,1,'#ff810c','#194795','#f3f5f8')
 for(const key of ['kits','levels','plates','paint','finishes','rims'] as const){
  data[key]??=structuredClone(defaults[key]) as never
  for(let i=data[key].length;i<names.length;i++)data[key][i]=structuredClone(defaults[key][i]) as never
@@ -110,7 +112,7 @@ function garage(next:()=>void){
  names.forEach((name,i)=>{
  if(ownedOnly&&!data.owned.includes(i))return
  const card=button('<img alt="" src="'+thumbnail(i)+'"><span>'+name+'</span>',()=>{preview=i;const spin=orbit;showroom();orbit=spin;garage(next);canvas.animate([{opacity:.76},{opacity:1}],{duration:185})})
- if(i===j)card.className='chosen';card.dataset.car=String(i)
+ if(i===j)card.className='chosen';card.dataset.car=String(i);card.title=name
  rail.append(card)
  })
  const refresh=()=>{const angle=orbit,scroll=right.scrollTop;save();showroom();orbit=angle;garage(next);el('.ratings').scrollTop=scroll}
@@ -360,7 +362,7 @@ function drive(dt:number){
  }
  if(p.finish)results()
 }
-try{await Promise.all([new URL('../assets/models/AceR1.glb',import.meta.url).href,new URL('../assets/models/PhantomGT.glb',import.meta.url).href,new URL('../assets/models/VortexX.glb',import.meta.url).href,new URL('../assets/models/Nightblade.glb',import.meta.url).href,new URL('../assets/models/ApexRS.glb',import.meta.url).href,new URL('../assets/models/Vector36.glb',import.meta.url).href,new URL('../assets/models/Ironvale.glb',import.meta.url).href,new URL('../assets/models/Solace.glb',import.meta.url).href].map((url,i)=>loadMeridian(url,i)))}
+try{await Promise.all([new URL('../assets/models/AceR1.glb',import.meta.url).href,new URL('../assets/models/PhantomGT.glb',import.meta.url).href,new URL('../assets/models/VortexX.glb',import.meta.url).href,new URL('../assets/models/Nightblade.glb',import.meta.url).href,new URL('../assets/models/ApexRS.glb',import.meta.url).href,new URL('../assets/models/Vector36.glb',import.meta.url).href,new URL('../assets/models/Ironvale.glb',import.meta.url).href,new URL('../assets/models/Solace.glb',import.meta.url).href,new URL('../assets/models/VortexSVX.glb',import.meta.url).href,new URL('../assets/models/BavarianM46.glb',import.meta.url).href,new URL('../assets/models/Falcon992.glb',import.meta.url).href].map((url,i)=>loadMeridian(url,i)))}
 catch(error){console.warn('Using procedural Ace R1',error)}
 showroom();panel('','<progress max="2.5" value="0"></progress>');button('Skip intro →',menu)
 let last=performance.now(),elapsed=0
