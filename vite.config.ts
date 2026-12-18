@@ -1,1 +1,1 @@
-export default {base:'./',build:{chunkSizeWarningLimit:900}}
+export default {base:'./',build:{target:"esnext",assetsInlineLimit:(path:string)=>path.endsWith(".glb")?true:undefined,chunkSizeWarningLimit:900}}

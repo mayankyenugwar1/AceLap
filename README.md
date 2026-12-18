@@ -1,26 +1,17 @@
-﻿# AceLap 2.0 - Own the Track
+# AceLap 6.0 | Own the Track
 
-Open AceLap-2.0.html in Edge or Chrome with WebGL 2 enabled. No installation is needed for the standalone version. The original game saves under ace.v1 and the upgrade uses that same key. Browsers can isolate local storage by filename. To keep earlier progress, run on the same origin or back up the old HTML and use its original path.
+Extract the ZIP. Open AceLap-6.0.html in a desktop browser with WebGL 2 and hardware acceleration. No installation or internet connection is needed. The game embeds all five vehicles. On slower devices wait for the intro to finish, then choose Settings and Medium or Low.
 
-## Drive
-Choose Play, mode, vehicle and circuit. Championship uses all three circuits in order. W accelerates, S brakes then reverses, A/D steer. Arrow keys also work. Brake before bends. Hold Space to slide and countersteer to regain grip. Shift boosts, C cycles five views, R recovers, Esc pauses and M toggles audio. Drag in the garage to rotate. Basic touch and gamepad controls are included.
+If your browser blocks local HTML modules, open PowerShell inside the extracted folder, run "py -m http.server 8080 --bind 127.0.0.1 --directory dist" and open http://127.0.0.1:8080/ in Edge. This fallback requires Python. Press Ctrl+C to stop the server.
 
-Quick Race and Championship events last three laps. Time Trial lasts one lap. Pass all eight gates in order. Leave Free Drive through Pause. Championship standings use the running order at your finish. Earn credits to unlock cars. The settings reset requires confirmation.
+Play > Quick Race > Continue > Neon District. W or up accelerates. S or down brakes and then reverses. A/D or left/right steer. Space is the handbrake, Shift boosts, R recovers, C cycles views, M toggles audio, Escape pauses and F3 opens telemetry. Pass all eight gates in order. Quick Race and each championship round last three laps. Time Trial is one lap. Free Drive has no finish.
+
+In Garage, use the car strip or left/right arrows. Drag to rotate. Click a paint swatch or cycle the finish and alloy buttons. Locked cars can be previewed. Earn credits from completed races. Progress is stored in the browser under ace.v1. Use the same origin and browser profile to retain it. File URLs may have separate saves for each filename.
 
 ## Development
-Use Node 24 or 26 with npm. In the extracted project directory run:
+Use Node 26 with npm. From the extracted folder run npm install, npm run dev. Use npm test for physics and npm run build followed by node portable.mjs for distribution. Serve dist/ as static files. The standalone contains the same JS, CSS, GLBs and Three.js license. Browser QA scripts require puppeteer-core (install with npm install --no-save puppeteer-core) and Windows Edge or Chrome. See Verification.md.
 
-    npm install
-    npm run dev
+## Blender
+Editable projects are in blender/source. Select the appropriate .blend, edit and save, then run npm run car:publish. Windows auto-detection looks under Program Files/Blender Foundation. BLENDER_EXE overrides it. Use Blender 5.3.1 for reproducibility. npm run car:generate overwrites generated source models and exports from blender/scripts/ace.py, so back up custom edits first. car:check validates all five GLBs. The CLI runs with auto-execution disabled and needs no MCP server.
 
-Open the local address Vite prints. Run npm run check, npm test and npm run build for TypeScript checks, simulation tests and production output. Serve dist over HTTP. Run node portable.mjs to create AceLap.html from dist with embedded JavaScript, CSS and the Three.js license.
-
-## Changes
-- src/race.ts simulates world velocity, heading, tire slip and collisions at 120 Hz. The track measures progress, boundaries and elevation. Rivals use the same integrator, with steering lookahead and corner speed planning.
-- src/camera.ts handles chase, close, hood, cockpit and cinematic views. src/models.ts batches rigid car parts and animates wheels and body lean.
-- src/surfaces.ts and src/world.ts build the asphalt, sky, scenery and signs. Headlights are disabled in daylight to avoid white glare.
-- src/main.ts handles the rotating map, RPM gauge, menus, saved progress, adaptive resolution and effects. src/sound.ts generates engine harmonics, wind, tire and nearby engine sounds.
-- tests.mjs covers all modes, AI finishes, handbrake slides, barrier and vehicle impacts, braking, U-turns, reverse, off-road traction and recovery.
-
-## Scope
-This is an arcade simulation with planar forces, visual suspension movement, road elevation and two-circle vehicle contacts. It does not simulate independent wheel suspension or destructible scenery. Cars share a procedural body design. The environments and cabin are stylized. Full-screen bloom, ambient occlusion and motion blur are omitted. See THIRD-PARTY.txt for the Three.js license.
+The vehicle family, materials, environments and synthesized sound are generated by project code. No third-party racing assets or screenshots are embedded. See THIRD-PARTY.txt for Three.js.

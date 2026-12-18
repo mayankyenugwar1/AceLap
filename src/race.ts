@@ -1,12 +1,19 @@
-export const names=['Ace R1','Phantom GT','Vortex X','Nightblade','Apex RS']
-export const tracks=['Neon District','Desert Velocity','Alpine Rush']
-export const modes=['Quick Race','Time Trial','Free Drive','Championship']
-export const paints=['#ed2247','#04dcff','#ffac19','#925bff','#eaeffc','#61ff99']
+import {tune} from './tuning.ts'
+export const names=['Ace R1','Phantom GT','Vortex X','Nightblade','Apex RS','Vector 36','Ironvale V8','Solace GT']
+export const tracks=['Neon District','Desert Velocity','Alpine Rush','Foundry Mile','Marina Link','Crown Raceway','Glass Quarter']
+export const modes=['Quick Race','Time Trial','Free Drive','Championship','Sprint','Drift challenge','Drag strip','The Apex List']
+export const paints=['#ed2247','#04dcff','#ffac19','#925bff','#eaeffc','#61ff99','#274daa','#4a505a','#145342']
 // speed, acceleration, steering, brakes, boost capacity, price
-export const specs=[[67,16,1,29,4,0],[79,14,.91,31,4,600],[72,22,1.04,32,5,1000],[70,18,1.25,27,6,1300],[80,21,1.12,36,7,2000]]
+export const specs=[[67,16,1,29,4,0],[79,14,.91,31,4,600],[72,22,1.04,32,5,1000],[70,18,1.25,27,6,1300],[80,21,1.12,36,7,2000],[74,19,1.16,32,5,1600],[83,23,.945,33,5,2100],[86,21,1.08,37,6,2650]]
+export const rivals=['Reed','Echo','Nila','Dax','Iris','Juno','Kade','Ember','Milan','Sora','Reva','Jett','Mira','Axel','Vale']
+export const rivalCar=(stage:number)=>[0,1,5,2,3,4,1,5,6,2,7,3,6,4,7][stage]
+export const stages=[3,0,1,2,4,5,6,3,1,4,0,2,5,6,3]
+export function tuneCar(id:number,l:number[]=[]){
+ return specs[id].map((v,i)=>i===5?v:v*(1+(l[i]||0)*[.043,.105,.057,.085,.18][i]))
+}
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 export type Input={gas:number,turn:number,brake:boolean,nitro:boolean}
-type Path={length:number,pos:(s:number,x?:number)=>{x:number,z:number}}
+type Path={open?:boolean,length:number,pos:(s:number,x?:number)=>{x:number,z:number}}
 export const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 
 // A metre-spaced spatial index. Nearest segment queries stay local so two
@@ -14,12 +21,13 @@ export const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
 class Road {
  points:{x:number,z:number}[]
  ds:number
- constructor(track:Path){
+ open=false
+ constructor(track:Path){this.open=!!track.open
  const count=Math.ceil(track.length)
  this.ds=track.length/count
  this.points=Array.from({length:count},(_,i)=>track.pos(i*this.ds))
  }
- point(i:number){const n=this.points.length;return this.points[(i%n+n)%n]}
+ point(i:number){if(this.open)return {x:0,z:i*this.ds};const n=this.points.length;return this.points[(i%n+n)%n]}
  sample(d:number,offset=0){
  const i=Math.floor(d/this.ds),a=this.point(i),b=this.point(i+1),f=d/this.ds-i
  const heading=Math.atan2(a.x-b.x,b.z-a.z)
@@ -37,23 +45,36 @@ class Road {
  }
 }
 export class Driver {
- id:number;model:number;tank:number
+ stats:number[];traction=1;splits:number[]=[];reverseUntil=0;id:number;model:number;tank:number
  X=0;Z=0;vx=0;vz=0;heading=0;omega=0;roadAngle=0
+ rearSlip=0;boostFX=0;driftFX=0
+ get squeal(){
+  const loss=Math.max(Math.abs(this.slip)-.122,this.rearSlip-.145)
+  return clamp((this.speed-5)/11,0,1)*clamp(loss*5.7,0,1)
+ }
+ get scrub(){return this.braking?clamp((-this.accel-5)/5,0,1)*clamp((this.speed-4)/13,0,1):0}
  x=0;d=0;v=0;safe=0;wheel=0;slip=0;roll=0;pitch=0
  finish=0;gates=0;last=0;best=Infinity;drift=0;boosting=false;sliding=false;impact=0
- gear=1;rpm=900;shift=0;braking=false;combo=1;chain=0;stuck=0;distance=0
- constructor(i:number,m:number){this.id=i;this.model=m;this.tank=specs[m][4]}
+ prevX=0;prevZ=0;prevD=0;prevHeading=0;input=0;delta=0;loose=0;reverseWait=0;accel=0;grip=1;side=0;latAccel=0;rollRate=0;pitchRate=0;contact=0
+ lane=0;pass=0;gear=1;rpm=900;shift=0;braking=false;combo=1;chain=0;stuck=0;distance=0
+ constructor(i:number,m:number){this.id=i;this.model=m;this.stats=specs[m];this.tank=specs[m][4]}
  get laps(){return Math.floor(this.gates/8)}
  get speed(){return Math.hypot(this.vx,this.vz)}
  get yaw(){return angle(this.heading-this.roadAngle)}
 }
 export class Race {
+ handling=0;assist=true;sensitivity=1
  cars:Driver[];time=0;length:number;mode:number;road:Road
- constructor(track:Path,mode:number,model:number){
+ goal=24;stage=0
+ constructor(track:Path,mode:number,model:number,levels:number[]=[],stage=0){
+ this.stage=stage;this.goal=[24,8,Infinity,24,5,8,1,stage===14?24:8][mode]
  this.road=new Road(track);this.length=track.length;this.mode=mode
- this.cars=Array.from({length:mode===0||mode===3?6:1},(_,i)=>{
- const c=new Driver(i,i?(i+model)%5:model)
- c.safe=c.d=-Math.floor(i/2)*8
+ this.cars=Array.from({length:[6,1,1,6,6,1,2,stage===14?6:2][mode]},(_,i)=>{
+ const c=new Driver(i,i?mode===7&&i===1?rivalCar(stage):(i+model)%names.length:model)
+ if(!i){c.stats=tuneCar(model,levels);c.tank=c.stats[4];c.traction=1+(levels[5]||0)*.047}
+ if(mode===7&&i===1){c.stats=tuneCar(c.model,[0,1,2,3,4].map(()=>Math.floor(stage/5)));c.tank=c.stats[4]}
+ const slot=mode===6||mode===7&&stage<14?0:[0,3,4,7].includes(mode)?[4,1,2,3,0,5][i]:0
+ c.safe=c.d=-Math.floor(slot/2)*7.4-(slot%2)*1.8
  this.place(c,c.d,i%2?3:-3)
  return c
  })
@@ -61,6 +82,8 @@ export class Race {
  place(c:Driver,d:number,x:number){
  const p=this.road.sample(d,x)
  c.X=p.x;c.Z=p.z;c.heading=c.roadAngle=p.heading;c.d=d;c.x=x
+ c.rearSlip=c.boostFX=c.driftFX=c.delta=c.input=c.pass=c.side=c.latAccel=c.accel=0;c.lane=x;c.boosting=c.sliding=c.braking=false
+ c.contact=c.impact=c.shift=0;c.gear=1;c.prevX=c.X;c.prevZ=c.Z;c.prevD=d;c.prevHeading=c.heading;c.reverseWait=c.loose=c.pitch=c.roll=c.rollRate=c.pitchRate=0
  c.v=c.vx=c.vz=c.wheel=c.omega=c.slip=c.stuck=0
  }
  recover(c:Driver){
@@ -68,89 +91,146 @@ export class Race {
  const lane=[0,-3,3,-5,5].find(x=>this.cars.every(o=>o===c||Math.abs(o.d-d)>6||Math.abs(o.x-x)>2.4))??0
  this.place(c,d,lane)
  }
- order(){return [...this.cars].sort((a,b)=>a.finish&&b.finish?a.finish-b.finish:b.d-a.d)}
+ order(){return [...this.cars].sort((a,b)=>a.finish&&b.finish?a.finish-b.finish:a.finish?-1:b.finish?1:b.d-a.d)}
  pilot(c:Driver,difficulty:number):Input{
+ if(c.id&&this.time<c.reverseUntil)return {gas:-1,turn:Math.sign(c.yaw),brake:false,nitro:false}
+ if(this.mode===6)return {gas:1,turn:0,brake:false,nitro:c.v>16}
+ if(this.mode===7)difficulty=.15+this.stage*.15
  const v=c.speed,look=7+v*.31
- const front=this.cars.find(o=>o!==c&&!o.finish&&o.d>c.d&&o.d-c.d<22&&Math.abs(o.x-c.x)<2.65)
- const aggression=[1,.99,.87,.93,1,.96][c.id]
- let lane=Math.sin(c.d/94+c.id*2.3)*2.1
- if(front)lane=front.x>0?-3.6:3.6
+ let front:Driver|undefined
+ for(const o of this.cars)if(o!==c&&!o.finish&&o.d>c.d&&o.d-c.d<15+v*.34&&Math.abs(o.x-c.x)<2.55&&(!front||o.d<front.d))front=o
+ const aggression=[1,.99,.935,.965,1,.98][c.id]
+ const bendAhead=angle(this.road.sample(c.d+look+12).heading-this.road.sample(c.d+look-8).heading)
+ let desired=clamp(bendAhead*5,-2,2)+Math.sin(c.id*4.5)*1.15
+ if(front&&c.pass<=this.time){
+ const side=[-3.5,3.5].filter(x=>Math.abs(front!.x-x)>2.6&&!this.cars.some(o=>o!==c&&Math.abs(o.x-x)<2.3&&Math.abs(o.d-c.d)<8))
+ if(side.length){c.lane=side.sort((a,b)=>Math.abs(a-c.x)-Math.abs(b-c.x))[0];c.pass=this.time+1.1}
+ }
+ if(c.pass<this.time)c.lane+=(desired-c.lane)*.024
+ const lane=c.lane
  const aim=this.road.sample(c.d+look,lane)
  const err=angle(Math.atan2(c.X-aim.x,aim.z-c.Z)-c.heading)
- let limit=specs[c.model][0]*(.72+.115*difficulty)*aggression
+ let limit=c.stats[0]*(.83+.102*difficulty)*aggression
  for(let i=0;i<=120;i+=10){
  const a=this.road.sample(c.d+i-6),b=this.road.sample(c.d+i+6)
  const bend=Math.abs(angle(b.heading-a.heading))/12
- limit=Math.min(limit,Math.sqrt((10+difficulty*2)*aggression/Math.max(.0001,bend)+Math.max(0,i-9)*31))
+ limit=Math.min(limit,Math.sqrt((14+difficulty*3.35)*aggression/Math.max(.0001,bend)+Math.max(0,i-8)*39))
  }
+ if(front&&front.d-c.d<8&&Math.abs(front.x-c.x)<2.2&&v>front.speed)limit=Math.min(limit,front.speed+Math.max(0,front.d-c.d-5))
  const turn=clamp(2*Math.sin(err)*Math.max(1,v*v/19)/look,-1,1)
  return {turn:clamp(turn*(v<9?5:1)+err*.55,-1,1),gas:clamp((limit-v)/4,-1,1),brake:false,nitro:!front&&limit>60&&v>53&&Math.abs(err)<.06}
  }
  // Integrate longitudinal traction and lateral tyre forces in the body frame.
  // Heading is driven solely by steering, yaw inertia and physical impacts.
  integrate(c:Driver,h:number,u:Input){
- const [top,acc,handling,brakes,capacity]=specs[c.model]
+ const [top,acc,handling,brakes,capacity]=c.stats
  const sin=Math.sin(c.heading),cos=Math.cos(c.heading)
  const f=-sin*c.vx+cos*c.vz,l=-cos*c.vx-sin*c.vz,v=Math.abs(f)
- const dirt=Math.abs(c.x)>7.55,grip=dirt?.53:1
- const drift=u.brake&&v>8
- c.wheel+=(clamp(u.turn,-1,1)-c.wheel)*(1-Math.exp(-h*9))
- c.braking=u.brake||u.gas*f<0
- c.boosting=u.nitro&&f>6&&c.tank>.01&&!c.braking
- c.tank=clamp(c.tank+h*(c.boosting?-1:c.sliding?.68:u.nitro?0:.15),0,capacity)
- const ratios=[0,14,24,35,47,60,top+4,top+24]
+ const cfg=tune,wb=cfg.front+cfg.rear
+ c.prevX=c.X;c.prevZ=c.Z;c.prevHeading=c.heading;c.prevD=c.d
+ const shoulder=clamp((Math.abs(c.x)-7.1)/1.5,0,1),grip=1-.32*shoulder
+ const requested=clamp(u.turn,-1,1)
+ c.input=requested
+ const profile=c.id?0:this.handling
+ const assisted=c.id!==0||this.assist
+ const arcade=profile===0
+ const response=(!requested||requested*c.wheel<0?cfg.steerOut:cfg.steerIn)*(arcade?1.85:profile===1?1:.75)
+ c.wheel+=(requested-c.wheel)*(1-Math.exp(-h*response))
+ const range=(arcade?.60:.56)*Math.sqrt(handling)/(1+(arcade?.0041:profile===1?.0058:.0065)*v*v)
+ c.delta=c.wheel*range*(c.id?1:this.sensitivity)
+ const drift=u.brake&&f>6
+ c.loose+=((drift?clamp((f-6)/3,0,1):0)-c.loose)*(1-Math.exp(-h*(drift?9:10)))
+ const stop=u.gas<0&&f>=0&&c.reverseWait<cfg.reverseDelay
+ c.reverseWait=u.gas<0&&v<.15?c.reverseWait+h:0
+ c.braking=u.brake||stop||u.gas*f<0
+ c.boosting=u.nitro&&f>6&&c.tank>.01&&u.gas>=0&&!stop
+ c.boostFX+=((c.boosting?1:0)-c.boostFX)*(1-Math.exp(-h*(c.boosting?15:8)))
+ c.tank=clamp(c.tank+h*(c.boosting?-1:u.nitro?0:c.sliding?.68:.15),0,capacity)
+ const ratios=cfg.gearSpeeds
  c.shift=Math.max(0,c.shift-h)
  if(!c.shift){
  const g=c.gear
- if(v>ratios[g]&&g<7)c.gear++
+ if(v>ratios[g]&&g<8)c.gear++
  else if(g>1&&v<ratios[g-1]*.82)c.gear--
- if(c.gear!==g)c.shift=.11
+ if(c.gear!==g)c.shift=.095
  }
  c.rpm=clamp(950+v/ratios[c.gear]*6650,900,7900)
  const draft=this.cars.some(o=>o!==c&&!o.finish&&o.d>c.d+4&&o.d<c.d+17&&Math.abs(o.x-c.x)<1.6)
- const torque=acc*(.91+.11*Math.sin(c.rpm/2500))*(c.shift?.32:1)
- let drive=u.gas*(u.gas*f<0?brakes:f<0?9:torque)*grip+(c.boosting?19:0)
- drive-=f*(.032+v*.00145*(draft?.77:1)+(dirt?.44:0)+(!u.gas?.084:0)+(u.brake?.38:0))
- if(f>top&&!c.boosting)drive-=Math.min(21,(f-top)*10)
- if(!u.gas&&v<.18)drive=-f/h
- const steering=.52*handling/(1+v*v*.008)
- const maxGrip=(19.8+handling*1.8)*grip*(c.braking?.87:1)
- const desired=f*Math.tan(c.wheel*steering)/2.68
- const yawMax=maxGrip/Math.max(6,v)
- const target=clamp(desired,-yawMax,yawMax)*(drift?(c.model===3?2.2:1.85):1)
- c.omega+=(target-c.omega)*(1-Math.exp(-h*(drift?4.3:8)))
- const lateral=clamp(-l*(drift?1.8:10),-maxGrip,maxGrip)
+ const torque=(1-.255*clamp((v-22)/18,0,1))*cfg.acceleration*(acc/16)**.65*(.92+.13*Math.sin(c.rpm/2530))*(c.shift?.62:1)
+ const decel=cfg.braking*brakes/29*(1-.075*Math.abs(c.wheel))
+ let drive=(u.gas>0?u.gas*(1-.14*c.loose):u.gas)*(stop||u.gas*f<0?decel:u.gas<0?4:torque)*grip+(c.boosting?10:0)
+ drive-=f*(.009+v*.00094*(draft?.76:1)+shoulder*.083+(!u.gas?.026:0)+(u.brake?.17:0))
+ if(f>top&&!c.boosting)drive-=Math.min(14,(f-top)*3)
+ if((stop||u.gas*f<0)&&f*(f+drive*h)<=0||!u.gas&&v<.18)drive=-f/h
+ c.accel=drive
+ // Axle slip forces with load transfer and combined braking/cornering limits.
+ const load=clamp(cfg.rear/wb-drive*.32/(wb*9.81),.42,.68)
+ const limit=c.traction*(arcade?23.5:profile===1?cfg.lateralLimit:14.7)*grip*Math.sqrt(handling)*Math.sqrt(1-.32*Math.min(1,(drive/decel)**2))
+ const ref=Math.max(v,5)
+ const frontSlip=c.delta*clamp(f/5,-1,1)-Math.atan2(l+c.omega*cfg.front,ref)
+ const rearSlip=-Math.atan2(l-c.omega*cfg.rear,ref)
+ const capF=limit*load,capR=limit*(1-load)*(1-.52*c.loose)
+ const front=capF*Math.tanh(cfg.stiffnessF*frontSlip/(cfg.mass*capF))
+ const rear=capR*Math.tanh(cfg.stiffnessR*(1-.88*c.loose)*rearSlip/(cfg.mass*capR))
+ const blend=clamp((f-4)/7,0,1),mix=blend*blend*(3-2*blend)
+ const yawAccel=c.loose*c.wheel*(c.model===3?2.8:1.85)+(cfg.front*front-cfg.rear*rear)*cfg.mass/cfg.inertia
+ const slip=Math.atan2(l,ref)
+ const stability=clamp((Math.abs(slip)-.11)/.23,0,1)
+ const restoring=slip*stability*(21-13*c.loose)
+ const dynam=c.omega+h*(yawAccel+restoring-c.omega*(.85+stability*3))
+ const crawl=c.omega+(f*Math.tan(c.delta)/wb-c.omega)*(1-Math.exp(-16*h))
+ c.omega=clamp(crawl*(1-mix)+dynam*mix,-1.85,1.85)
+ // Blend a bounded turn-rate demand into the physical response. No path or road angle input.
+ const help=assisted?mix*(1-c.loose)*(arcade?.86:profile===1?.42:.16):0
+ const yaw=clamp(f*Math.tan(c.delta)/wb,-limit/Math.max(1,v),limit/Math.max(1,v))
+ c.omega+=(yaw-c.omega)*help*(1-Math.exp(-h*22))
+ if(assisted&&f>6){
+ // Limit excess spin and restore grip progressively as the handbrake comes off.
+ const excess=clamp((Math.abs(slip)-.065-.21*c.loose)/.22,0,1)
+ c.omega+=(slip*2.7-c.omega)*excess*(1-Math.exp(-h*13))
+ }
+ const lateral=(front+rear)*mix+(1-mix)*clamp(-l*18,-limit,limit)
+ const force=lateral+help*(clamp(f*c.omega-l*15,-limit,limit)-lateral)
+ c.grip=grip;c.side=l;c.latAccel=force
  const forward=clamp(f+drive*h,-13,top+20)
- c.vx=-sin*forward-cos*(l+lateral*h);c.vz=cos*forward-sin*(l+lateral*h)
+ c.vx=-sin*forward-cos*(l+force*h);c.vz=cos*forward-sin*(l+force*h)
  c.heading=angle(c.heading+c.omega*h)
  c.X+=c.vx*h;c.Z+=c.vz*h;c.distance+=c.speed*h;c.v=forward
- c.roll+=(-lateral*.004-c.roll)*h*6;c.pitch+=(clamp(drive*.003,-.085,.065)-c.pitch)*h*5
- c.slip=Math.atan2(l,Math.max(1,v));c.sliding=Math.abs(c.slip)>.17&&v>8&&!dirt
+ c.rollRate+=h*(190*(clamp(-force*.0024,-.063,.063)-c.roll)-23*c.rollRate)
+ c.pitchRate+=h*(165*(clamp(drive*.0045,-.059,.042)-c.pitch)-22*c.pitchRate)
+ c.roll+=c.rollRate*h;c.pitch+=c.pitchRate*h
+ c.rearSlip=Math.abs(rearSlip);c.slip=slip;c.sliding=Math.abs(slip)>.16&&f>7&&shoulder<.15&&c.loose>.05
+ c.driftFX+=(c.squeal-c.driftFX)*(1-Math.exp(-h*12))
  if(c.sliding){c.chain=.75;c.combo=Math.min(4,c.combo+h*.45);c.drift+=h*v*Math.abs(c.slip)*c.combo*3}
  else if((c.chain-=h)<0)c.combo=1
  }
  wall(c:Driver){
  this.road.project(c)
- const limit=9.05-1.15*Math.abs(Math.sin(c.yaw))
+ const limit=9.96-1.14*Math.abs(Math.cos(c.yaw))-2.36*Math.abs(Math.sin(c.yaw))
  if(Math.abs(c.x)<=limit)return
  const s=Math.sign(c.x),nx=-Math.cos(c.roadAngle)*s,nz=-Math.sin(c.roadAngle)*s
  const penetration=Math.abs(c.x)-limit
  c.X-=nx*penetration;c.Z-=nz*penetration;c.x=s*limit
  const speed=c.vx*nx+c.vz*nz
  if(speed>0){
- c.vx=(c.vx-1.24*nx*speed)*.994;c.vz=(c.vz-1.24*nz*speed)*.994
- c.omega-=s*Math.min(.75,speed*.036);if(speed>2)c.impact=.32
+ const fresh=c.contact<=0
+ const bounce=fresh&&speed>2?.105:0
+ const friction=Math.min(.12,speed*.0035)
+ c.vx=(c.vx-(1+bounce)*nx*speed)*(1-friction)
+ c.vz=(c.vz-(1+bounce)*nz*speed)*(1-friction)
+ if(fresh&&speed>2){c.omega=c.omega*.36-s*Math.min(.34,speed*.017)*Math.sign(c.v);c.impact=.28}
+ c.contact=.08
  }
  }
  collide(a:Driver,b:Driver){
  if(a.finish||b.finish||Math.abs(a.X-b.X)>5||Math.abs(a.Z-b.Z)>5)return
  // Two contact circles per chassis. Impulses act along contact normals.
- for(const i of [-1.08,1.08])for(const j of [-1.08,1.08]){
+ for(const i of [-1.18,0,1.18])for(const j of [-1.18,0,1.18]){
  const dx=a.X-b.X-i*Math.sin(a.heading)+j*Math.sin(b.heading)
  const dz=a.Z-b.Z+i*Math.cos(a.heading)-j*Math.cos(b.heading)
  const r=Math.hypot(dx,dz)
- if(r>=2.1||r<.00001)continue
- const x=dx/r,z=dz/r,p=(2.1-r)*.5
+ if(r>=2.19||r<.00001)continue
+ const x=dx/r,z=dz/r,p=(2.19-r)*.5
  a.X+=p*x;a.Z+=p*z;b.X-=p*x;b.Z-=p*z
  const speed=(b.vx-a.vx)*x+(b.vz-a.vz)*z
  if(speed<=0)continue
@@ -164,22 +244,26 @@ export class Race {
  step(h:number,input:Input,difficulty:number){
  this.time+=h
  for(const c of this.cars)if(!c.finish){
- c.impact=Math.max(0,c.impact-h)
+ c.contact=Math.max(0,c.contact-h);c.impact=Math.max(0,c.impact-h)
  this.integrate(c,h,c.id?this.pilot(c,difficulty):input)
  }
  for(const a of this.cars)for(const b of this.cars)if(a.id<b.id)this.collide(a,b)
  for(const c of this.cars)if(!c.finish){
  this.wall(c)
+ if(this.road.open&&c.d < -10)this.place(c,0,c.id?3:-3)
  if(Math.abs(c.x)<5.5&&Math.abs(c.yaw)<.42&&c.v>0)c.safe=c.d
  if(c.id){
  c.stuck=c.speed<4||Math.abs(c.yaw)>1.3||Math.abs(c.x)>8?c.stuck+h:0
- if(c.stuck>2.4)this.recover(c)
+ if(c.stuck>1.55&&c.speed<6){c.reverseUntil=this.time+1.25;c.stuck=0}
  }
+ const sector=Math.floor(c.d/10)
+ if(sector>=0&&sector>=c.splits.length)c.splits[sector]=this.time
  if(c.d>=(c.gates+1)*this.length/8){
  c.gates++
+ if(c.gates===this.goal&&c.gates%8){c.best=this.time;c.finish=this.time}
  if(c.gates%8===0){
  c.best=Math.min(c.best,this.time-c.last);c.last=this.time
- if(this.mode!==2&&c.laps===(this.mode===1?1:3))c.finish=this.time
+ if(c.gates===this.goal)c.finish=this.time
  }
  }
  }

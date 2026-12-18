@@ -1,1 +1,24 @@
-{"name":"acelap","private":true,"type":"module","scripts":{"dev":"node node_modules/vite/bin/vite.js","check":"node node_modules/typescript/bin/tsc --noEmit","build":"npm run check && node node_modules/vite/bin/vite.js build","test":"node tests.mjs"},"dependencies":{"three":"0.186.1"},"devDependencies":{"vite":"8.3.2","typescript":"6.0.3","@types/three":"0.186.0"}}
+{
+  "name": "acelap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node node_modules/vite/bin/vite.js",
+    "check": "node node_modules/typescript/bin/tsc --noEmit",
+    "build": "npm run check && node node_modules/vite/bin/vite.js build",
+    "test": "node tests.mjs && node metrics.mjs && node handling.mjs",
+    "car:generate": "node blender/run.mjs --generate",
+    "car:export": "node blender/run.mjs",
+    "car:check": "node blender/check.mjs",
+    "car:publish": "npm run car:export && npm run car:check && npm run build && node portable.mjs",
+    "start": "node serve.mjs --open"
+  },
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "vite": "8.3.2",
+    "typescript": "6.0.3",
+    "@types/three": "0.186.0"
+  }
+}

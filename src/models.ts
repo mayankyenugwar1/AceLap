@@ -1,3 +1,5 @@
+import {dress,type Kit} from './workshop.ts'
+import {meridian} from './meridian.ts'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import * as T from 'three'
 export const V=T.Vector3
@@ -29,8 +31,41 @@ function bake(group:T.Group,skip:Set<T.Object3D>){
  const m=new T.Mesh(g,mat);m.castShadow=!lit;group.add(m)
  }
 }
-export function vehicle(id:number,paint:string){
+export function feather(){
+ const c=document.createElement('canvas');c.width=c.height=64
+ const ctx=c.getContext('2d')!,g=ctx.createRadialGradient(32,32,0,32,32,32)
+ g.addColorStop(0,'white');g.addColorStop(.31,'#ffffff8c');g.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=g;ctx.fillRect(0,0,64,64);return new T.CanvasTexture(c)
+}
+export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate=""){
  const root=new T.Group(),black=0x090d16,glass=0x162636
+ const imported=meridian(paint,id,finish,rim)
+ const wheels:T.Group[]=[],tails:T.MeshBasicMaterial[]=[],jets:T.Mesh[]=[]
+ const chassis=new T.Group()
+ if(imported){
+  root.name='AceLap_'+id
+  chassis.add(imported.body)
+  wheels.push(...imported.wheels)
+  root.add(chassis,...wheels)
+  for(const x of [-.794,-.598,.598,.794]){
+   const outlet=kit.PipeKit?-2.324:-2.298
+   const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+    blending:T.AdditiveBlending,uniforms:{phase:{value:0},intensity:{value:0}},
+    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 v;uniform float phase,intensity;
+    void main(){
+     float z=v.y;float core=1.-smoothstep(.0,.75,z);
+     float ripple=.82+.14*sin(phase+z*19.)+.04*cos(z*46.-phase);
+     vec3 col=mix(vec3(.028,.22,1.),vec3(.54,.91,1.),core*core);
+     gl_FragColor=vec4(col,intensity*(1.-z)*ripple*.74);
+    }`})
+   const plume=new T.Mesh(new T.CylinderGeometry(.003,.068,1,12,5,true).translate(0,.5,0),material)
+   plume.rotation.x=-Math.PI/2;plume.position.set(x,.338,outlet);chassis.add(plume);jets.push(plume)
+   const tip=mesh(chassis,new T.PlaneGeometry(.204,.204),0x76dfff,x,.338,outlet,true)
+   Object.assign(tip.material,{map:feather(),transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+   tip.rotation.y=Math.PI;jets.push(tip)
+  }
+ }else{
  const width=[1,1.04,1.09,.97,1.06][id],roof=[1.27,1.18,1.1,1.35,1.22][id]
  // Transverse sections form the fenders, shoulders and raked glasshouse.
  function shell(color:string|number,rows:number[][]){
@@ -65,7 +100,6 @@ export function vehicle(id:number,paint:string){
  box(root,paint,1.24,.044,.88,0,roof,-.21)
  box(root,black,1.8,.24,.1,0,.56,-2.17)
  box(root,black,1.93,.1,.27,0,.21,-2.12)
- const wheels:T.Group[]=[],tails:T.MeshBasicMaterial[]=[],jets:T.Mesh[]=[]
  for(const s of [-1,1]){
  box(root,black,.14,.11,3,s*.95*width,.21,0)
  box(root,glass,.28,.1,.17,s*.99,.98,.59)
@@ -84,26 +118,59 @@ export function vehicle(id:number,paint:string){
  }
  }
  if(id!==1)box(root,id===3?paint:black,2,.075,.31,0,1.1,-1.94)
- const shadow=mesh(root,new T.PlaneGeometry(2.16,4.6),0x04060a,0,.035,0,true);shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.65
- const chassis=new T.Group()
- for(const obj of [...root.children])if(obj!==shadow&&!wheels.includes(obj as T.Group))chassis.add(obj)
+ for(const obj of [...root.children])if(!wheels.includes(obj as T.Group))chassis.add(obj)
  root.add(chassis)
  const keep=new Set<T.Object3D>(jets)
  for(const o of chassis.children)if(o instanceof T.Mesh&&tails.includes(o.material))keep.add(o)
  bake(chassis,keep)
  wheels.forEach(w=>bake(w,keep))
+ }
+ const shadow=mesh(root,imported?new T.PlaneGeometry(2.68,5.15):new T.PlaneGeometry(2.16,4.6),0x04060a,0,imported?.022:.035,0,true)
+ if(imported){
+  const canvas=document.createElement('canvas')
+  canvas.width=128;canvas.height=256
+  const ctx=canvas.getContext('2d')!
+  ctx.filter='blur(6px)';ctx.fillStyle='#fff'
+  ctx.beginPath();ctx.roundRect(15,18,98,220,23);ctx.fill()
+  shadow.material.map=new T.CanvasTexture(canvas)
+  shadow.material.depthWrite=false
+ }
+ shadow.renderOrder=2;shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.86
  const cockpit=new T.Group();root.add(cockpit)
  box(cockpit,black,1.92,.24,.6,0,.81,.64)
  box(cockpit,0x39e6ff,.36,.07,.02,.32,.898,.326,true)
  const steering=mesh(cockpit,new T.TorusGeometry(.185,.025,8,32),black,.32,.865,.345)
  box(steering,0x424758,.35,.043,.038,0,0,0)
  for(const s of [-1,1])box(cockpit,black,.065,1.45,.086,s*.76,1.1,.69).rotation.x=-.77
- function animate(speed=0,turn=0,brake=false,boost=false,roll=0,pitch=0,inside=false){
+ function animate(speed=0,turn=0,brake=false,boost=0,roll=0,pitch=0,inside=false){
  chassis.visible=!inside;cockpit.visible=inside;steering.rotation.z=turn*3
- chassis.rotation.z=roll;chassis.rotation.x=-pitch
+ chassis.position.y=[0,-.025,.048][kit.Ride||0]-Math.abs(roll)*.17-Math.abs(pitch)*.14;chassis.rotation.z=roll;chassis.rotation.x=-pitch
 
- wheels.forEach(w=>{w.rotation.order='YXZ';w.rotation.x+=speed/.38;if(w.position.z>0)w.rotation.y=turn})
- tails.forEach(m=>m.color.set(brake?0xff9282:0xff0033));jets.forEach(m=>m.visible=boost)
+ wheels.forEach(w=>{w.rotation.order='YXZ';w.rotation.x=(w.rotation.x+speed/.38)%(2*Math.PI);if(w.position.z>0)w.rotation.y=turn})
+ if(imported)imported.brake.emissiveIntensity=brake?5:1.1
+ tails.forEach(m=>m.color.set(brake?0xff9282:0xff0033));jets.forEach((m,i)=>{
+  m.visible=boost>.012
+  if(!m.visible)return
+  const phase=performance.now()*.042+i*7
+  if(m.material instanceof T.ShaderMaterial){
+   m.material.uniforms.phase.value=phase;m.material.uniforms.intensity.value=boost
+   m.scale.y=(.39+.065*Math.sin(phase)+.038*Math.sin(phase*.49))*boost
+  }else if(imported&&m.material instanceof T.Material)m.material.opacity=boost*(.8+.17*Math.sin(phase))
+  else m.scale.y=.55*boost
+ })
  }
- animate();return {root,animate}
+ if(imported)dress(root,kit,plate,finish,rim)
+ const small:T.Mesh[]=[],medium:T.Mesh[]=[]
+ root.traverse(o=>{
+ if(!(o instanceof T.Mesh))return
+ if(['Paint','SmokeGlass','StopLamp','Rubber','Headlamp'].includes(o.name))o.layers.enable(1)
+ if(['Ceramic','Steel','Coachline','Carbon'].includes(o.name))small.push(o)
+ if(['Forged','Intake','Graphite'].includes(o.name))medium.push(o)
+ })
+ const detail=(distance:number,quality:number)=>{
+ for(const o of small)o.visible=distance<24+quality*8
+ for(const o of medium)o.visible=distance<49+quality*13
+ root.visible=root.visible&&distance<245
+ }
+ animate();return {root,animate,detail,chassis,rear:wheels.filter(w=>w.position.z<0)}
 }

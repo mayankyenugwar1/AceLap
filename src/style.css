@@ -13,3 +13,72 @@
 aside.boost:before{content:'';position:absolute;inset:0;background:repeating-conic-gradient(#abefff55 0deg .09deg,transparent .12deg 7deg);mask:radial-gradient(ellipse,transparent 52%,black 110%)}
 @media(pointer:coarse){#speed{bottom:17%}}
 @media(max-width:650px){.timing{left:59vw;width:33vw}#speed{scale:.75;transform-origin:bottom right}}
+
+main{padding:5vh 4vw;background:linear-gradient(90deg,#060912ea,#05091488 22%,transparent 55%),linear-gradient(0deg,#0307109e,transparent 22%)}
+main h1{font-size:clamp(38px,5.5vw,108px);margin:0 0 8px}
+header{top:5vh;right:4vw;border-right:3px solid #ff2149;transform:skew(-9deg);background:#080d19bf}
+nav{width:clamp(230px,26vw,390px);margin:6vh 0 0 1.3vw}
+button{background:linear-gradient(100deg,#111d2adc,#050911bf);border:1px solid #b3e2ff42;transform:skew(-10deg);padding:1.45vh 1.35em;margin:.8vh 0;letter-spacing:.055em;font-size:.88em}
+button.primary,button:hover,button:focus-visible{background:linear-gradient(112deg,#e00937,#ff3654);color:white;box-shadow:0 0 21px #ed062650;border-color:#ff7188;transform:skew(-10deg) translateX(5px)}
+button.primary{font-size:1.18em;padding:1.8vh 1.2em}
+button:hover,button:focus-visible{background:#64efff;border-color:white;color:#101824}
+footer{bottom:6vh;right:4vw}footer b{line-height:1.24}
+main[data-screen=Garage]{background:linear-gradient(0deg,#050a15d9,transparent 35%),linear-gradient(90deg,#0308138c,transparent 37%)}
+main[data-screen=Garage] h2,main[data-screen=Garage] footer{display:none}
+main[data-screen=Garage] nav{width:18vw;margin:18vh 0 0 0}
+h3{font:italic 950 clamp(21px,2.6vw,48px)/1 Arial;margin:.35em 0;text-transform:uppercase;letter-spacing:-.056em}
+.swatch{margin:2.2vh 1.6%}
+.ratings{position:absolute;right:3vw;top:32%;width:18vw;background:#070e18dc;backdrop-filter:blur(12px);border:1px solid #80e6ff59;border-bottom:2px solid cyan;padding:1.4vw;font-size:.9em}
+.ratings label{margin:1.2em 0;display:block;font-style:italic}
+.ratings progress{display:block;height:9px;margin:.25em 0}
+.fleet{display:flex;position:absolute;bottom:4%;left:12%;width:76%;gap:.75vw}
+.fleet button{display:grid;position:relative;background:#0d131d;overflow:hidden;padding:0;text-align:center;place-items:center;min-width:0;font-size:clamp(9px,.88vw,17px);color:#c8dbe4}
+.fleet img{width:100%;transform:scaleY(-1) skew(10deg);max-height:11vh;object-fit:contain}
+.fleet span{padding:.5em}
+.fleet .chosen{border:2px solid #ff2346;box-shadow:0 0 24px #ff214c72;transform:skew(-10deg) scale(1.07);color:white}
+.fleet button:hover{border-color:cyan}
+article{border-left:2px solid #53faff;background:#09121def}
+#stats{background:linear-gradient(110deg,#041223b0,transparent);border-left:2px solid #52f6ff}
+#speed{scale:.9;transform-origin:right bottom}
+#speed b{font-weight:700}#speed:before{background:conic-gradient(from 228deg,#f2ffff 0 var(--rpm),#ffffff30 var(--rpm) 245deg,#f82950 245deg 264deg,transparent 264deg)}
+#map{background:radial-gradient(ellipse,#060a15bb 35%,transparent 72%)}
+@media(max-width:820px),(max-height:520px){main{padding:3vh 3vw}nav{margin-top:2vh}main[data-screen=Garage] nav{margin-top:6vh;width:25vw}.ratings{display:none}.fleet{width:91%;left:4%;bottom:1%}.swatch{height:20px}button,button.primary{padding:.85vh 1vw;font-size:11px}header,footer{display:none}}
+@media(orientation:portrait){main[data-screen=Garage] nav{width:62vw;margin-top:3vh}.fleet span{font-size:8px}.fleet{bottom:6vh}}
+
+main[data-screen=Garage] nav small{display:block;margin:.8em 0}main[data-screen=Garage] nav .swatch{width:12%;margin:1vh 1.3% 2vh;padding:0}main[data-screen=Garage] nav{margin-top:13vh}.fleet button{transition:transform .22s}
+
+aside.boost:before{display:none}
+aside.boost{box-shadow:inset 0 0 30px #579fff3b}
+#stats{background:linear-gradient(110deg,#050913ed,#0c1324aa 79%,transparent);padding:10px 16px;border-left:2px solid #ff2649}
+.order{margin-top:.55em;width:10.35em}
+.row{display:flex;justify-content:space-between;padding:.27em .6em;font:italic 700 .9em Arial;border-bottom:1px solid #ffffff19}
+.self{background:linear-gradient(100deg,#e60936e0,transparent);border-left:2px solid #ff2240}
+#stats .gates{font-size:.68em;color:#dce3fa}
+#speed progress{accent-color:#56f6ff}
+strong{white-space:nowrap;font-size:clamp(22px,4vw,54px);text-shadow:0 3px 18px #030817}
+main[data-screen="Garage"] .ratings{background:linear-gradient(150deg,#101b2bd9,#050914f7);border-color:#98bfdc59;border-top:2px solid #ff2142}
+button:active{filter:brightness(1.2)}
+@media(max-height:480px),(max-width:650px){.order{display:none}#stats{padding:5px 10px}}
+@media(prefers-reduced-motion:reduce){nav,h1{animation:none}}
+
+main[data-screen=Garage] .ratings{top:20%;width:19vw;padding:1.1vw}
+.ratings label{margin:.95vh 0}
+.ratings .finish{width:100%;font-size:clamp(10px,.88vw,15px);padding:.85vh .5vw;margin-top:.8vh;background:#233144;pointer-events:auto}
+.ratings .finish:hover,button:focus-visible{outline:2px solid #89ecff;background:#263c53}
+@media(max-width:820px),(max-height:520px){main[data-screen=Garage] .ratings{display:block;top:35%;width:23vw}.ratings label,.ratings small{display:none}}
+#speed b,.timing,.row{font-variant-numeric:tabular-nums}
+
+#notice{position:absolute;top:12%;width:100%;text-align:center;opacity:0;font:bold italic 13px Arial;letter-spacing:.14em;color:#c9fffa;text-shadow:0 1px 5px black}
+
+main[data-screen="Garage"] .ratings{max-height:56vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#e7264c #101927}
+.ratings input{width:100%;padding:.45em;background:#fff4ce;color:#13171d;text-align:center;font-weight:900;letter-spacing:.18em;margin-top:1em}
+main[data-screen="Garage"] nav{margin-top:8vh}
+main[data-screen="Garage"] nav button:not(.swatch){font-size:clamp(10px,1vw,16px);padding:.95vh 1vw}
+.fleet{width:88%;left:6%;gap:.46vw}
+.fleet button{min-width:0;flex:1;font-size:clamp(8px,.88vw,15px)}
+.fleet span{white-space:nowrap}
+.rival{padding:.53em;border-bottom:1px solid #ffffff1c}.rival span{float:right;color:#90c9dd}.current{background:#d9133c}
+main nav{max-height:72vh;overflow-y:auto;overflow-x:hidden;padding:0 .8em 1em;scrollbar-width:thin}
+main[data-screen="Garage"] nav{max-height:53vh}
+main[data-screen="Garage"] .ratings .finish{display:block;margin:.65vh 0 0;font-size:clamp(10px,.91vw,16px)}
+aside.boost{box-shadow:none}#speed progress{transition:filter .18s}aside.boost #speed progress{filter:drop-shadow(0 0 5px #52ccff)}
