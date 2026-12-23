@@ -82,3 +82,20 @@ main nav{max-height:72vh;overflow-y:auto;overflow-x:hidden;padding:0 .8em 1em;sc
 main[data-screen="Garage"] nav{max-height:53vh}
 main[data-screen="Garage"] .ratings .finish{display:block;margin:.65vh 0 0;font-size:clamp(10px,.91vw,16px)}
 aside.boost{box-shadow:none}#speed progress{transition:filter .18s}aside.boost #speed progress{filter:drop-shadow(0 0 5px #52ccff)}
+
+/* Race telemetry */
+#rival{position:absolute;transform:translate(-50%,-100%);background:linear-gradient(90deg,transparent,#091423a6,transparent);padding:5px 14px;font:800 clamp(9px,.79vw,14px) Arial;letter-spacing:.11em;text-transform:uppercase;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
+#rival:after{content:'';display:block;margin:4px auto -8px;border:4px solid transparent;border-top-color:white;width:0}
+#map{width:clamp(112px,13.5vw,230px);height:auto;aspect-ratio:1;border:1px solid #d6faff62;border-radius:50%;mask:none;background:radial-gradient(#0309149c,#060c1880);box-shadow:inset 0 0 20px #0714258a}
+#speed{width:clamp(146px,14.5vw,240px);font-size:clamp(12px,1.09vw,18px);background:radial-gradient(circle,#060c1bef 34%,#0b1c2fd6 58%,#49caff80 61%,transparent 63%);letter-spacing:.06em}
+#speed:before{background:conic-gradient(from 228deg,#efffff 0 var(--rpm),#d5f5ff38 var(--rpm) 242deg,#fb284d 242deg 264deg,transparent 264deg);transition:background .07s;mask:radial-gradient(transparent 60%,black 61% 65%,transparent 66%)}
+#speed i{font:900 1em Arial;color:#78ecff}
+#speed b{font:italic 1000 clamp(44px,4.1vw,72px)/1 Arial;letter-spacing:-.065em}
+#speed progress{appearance:none;width:58%;height:4px;margin:.55em 0 .32em;border-radius:5px;overflow:hidden;box-shadow:0 2px 11px #00d9ff8a}
+#speed progress::-webkit-progress-bar{background:#455468}
+#speed progress::-webkit-progress-value{background:#59ebff}
+#stats{font-size:clamp(12px,1vw,18px);min-width:13.7vw}
+#stats b{font-style:italic;letter-spacing:-.055em}
+#stats .row{font-style:italic;padding:4px 7px}
+#stats .timing{font-size:1.15em;opacity:.85}
+@media(max-width:680px){#map{width:100px}#rival{font-size:8px}#stats{font-size:10px}}

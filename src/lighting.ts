@@ -8,7 +8,8 @@ export function evening(){
  const u=x/w,v=y/h
  const t=Math.max(0,1-Math.abs(v-.55)*5)
  const city=.12+.18*Math.cos(u*44)**2
- const c=[.045+t*city,.058+t*.19,.138+t*.29]
+ const panes=Math.pow(Math.max(0,Math.sin(163.36*u)*Math.sin(84*v)),5)*t*.63
+ const c=[.045+t*city+panes,.058+t*.19+panes*.88,.128+t*.29+panes*.71]
  if(v<.48)c.fill(.045)
  for(const [a,b,r,s,red,green,blue] of [[.16,.64,.11,.015,3,6,12],[.83,.59,.016,.08,5.2,.64,.34],[.37,.79,.12,.019,12,10,8],[.59,.58,.012,.1,1,5,9],[.52,.53,.09,.006,6,1,.27],[.91,.77,.08,.023,4,5,7]]){
  const f=Math.exp(-(((u-a)/r)**4+((v-b)/s)**4))
@@ -54,4 +55,23 @@ export function blossom(autumn=false){
  }}
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
  return new T.MeshBasicMaterial({map,color:autumn?0xffe7af:0xa795a9,alphaTest:.42,side:T.DoubleSide})
+}
+// Local linear HDR panorama. Keep direct sun energy separate from the diffuse sky.
+export function daylight(warm:boolean){
+ const w=512,h=256,texels=new Uint16Array(w*h*4)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const u=x/w,v=y/h,alt=(v-.5)*Math.PI
+  const horizon=Math.exp(-Math.abs(alt)*5)
+  const roof=.51+.039*Math.cos(47*u)**2+.037*Math.sin(101*u)**2
+  const disk=Math.exp(-((u-.28)**2+(v-(warm?.56:.68))**2)*2950)
+  const deck=v<.5?.14+.076*Math.sin(u*43)**2:v<roof?.085+.15*Math.cos(89*u)**2:1
+  const sky=warm?[1.18,.65,.34]:[.43,.74,1.12]
+  for(let i=0;i<3;i++){
+   const radiance=sky[i]*deck+horizon*(v>roof?1.22:.16)+disk*[20,16,12][i]
+   texels[(y*w+x)*4+i]=T.DataUtils.toHalfFloat(radiance)
+  }
+  texels[(y*w+x)*4+3]=T.DataUtils.toHalfFloat(1)
+ }
+ const image=new T.DataTexture(texels,w,h,T.RGBAFormat,T.HalfFloatType)
+ image.mapping=T.EquirectangularReflectionMapping;image.needsUpdate=true;return image
 }

@@ -1,36 +1,10 @@
+import {asphaltScan} from './materials.ts'
 import * as T from 'three'
 function canvas(w:number,h:number){
  const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')!
 }
 export function pavement(index:number){
- const ctx=canvas(512,512),data=ctx.createImageData(512,512)
- let state=834
- const random=()=>((state=state*16807%2147483647)/2147483647)
- for(let y=0;y<512;y++)for(let x=0;x<512;x++){
- const n=4*(y*512+x),rubber=Math.pow(Math.cos(x*Math.PI/128),8)
- const track=Math.pow(Math.abs(Math.sin((x+3*Math.sin(y*.01227))*Math.PI/64)),14)
- const v=66+random()*64-20*track-8*rubber+5*Math.sin(x*.18)-15*Math.pow(Math.abs(x-256)/256,6)
- data.data.set([v,v+2,v+6,255],n)
- }
- ctx.putImageData(data,0,0)
- for(let i=0;i<17;i++){
- ctx.beginPath();let x=random()*512,y=random()*512;ctx.moveTo(x,y)
- for(let j=0;j<15;j++)ctx.lineTo(x+=random()*6-3,y+=random()*8)
- ctx.strokeStyle='#16182133';ctx.stroke()
- }
- const normal=canvas(512,512),rough=canvas(512,512),a=normal.createImageData(512,512),b=rough.createImageData(512,512)
- for(let i=0;i<512*512;i++){
- const x=(i%512)*Math.PI/256,y=(i>>9)*Math.PI/256
- const pool=Math.sin(3*x+Math.cos(9*y)+Math.sin(7*x))+Math.sin(4*y+2*x+Math.sin(6*y))+.46*Math.sin(x*18+y*27)
- const r=index?193+random()*59:Math.min(240,Math.max(50,149+pool*46+random()*45))
- const dx=data.data[4*i]-data.data[((i+1)%262144)*4],dy=data.data[4*i]-data.data[((i+512)%262144)*4]
- a.data.set([128+dx,128+dy,239,255],4*i);b.data.set([255,r,0,255],4*i)
- }
- normal.putImageData(a,0,0);rough.putImageData(b,0,0)
- const normalMap=new T.CanvasTexture(normal.canvas),roughnessMap=new T.CanvasTexture(rough.canvas)
- for(const t of [normalMap,roughnessMap]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4}
- const map=new T.CanvasTexture(ctx.canvas);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return new T.MeshStandardMaterial({map,normalMap,normalScale:new T.Vector2(.39,.39),roughnessMap,color:index===0?0x858c99:0xcbd1d6,roughness:1,metalness:0,side:T.DoubleSide})
+ return new T.MeshStandardMaterial({...asphaltScan(),normalScale:new T.Vector2(.37,.37),color:index===0?0xbac0ca:0xe6e3df,roughness:1,metalness:0,side:T.DoubleSide})
 }
 export function sky(scene:T.Scene,index:number){
  const ctx=canvas(1024,512),gradient=ctx.createLinearGradient(0,0,0,512)
@@ -41,6 +15,16 @@ export function sky(scene:T.Scene,index:number){
  const x=(i*317)%1024,y=100+(i*27)%142
  ctx.fillStyle=index?'#fff6de12':'#ceeaffc0'
  ctx.beginPath();ctx.ellipse(x,y,index?6+22*Math.sin(i)**2:.7,index?1.6:.7,0,0,Math.PI*2);ctx.fill()
+ }
+ if(index!==0){
+  for(let i=0;i<72;i++){
+   const x=(i*239)%1024,y=153+i%8*11+13*Math.sin(i)
+   const w=25+50*Math.cos(i*14)**2,h=3+8*Math.sin(i*8)**2
+   ctx.save();ctx.translate(x,y);ctx.scale(w,h)
+   const cloud=ctx.createRadialGradient(0,0,0,0,0,1)
+   cloud.addColorStop(0,'#fff9ec4a');cloud.addColorStop(.63,'#fff9ec20');cloud.addColorStop(1,'#fff9ec00')
+   ctx.fillStyle=cloud;ctx.fillRect(-1,-1,2,2);ctx.restore()
+  }
  }
  if(index===3){
  const halo=ctx.createRadialGradient(286,226,0,286,226,175)
@@ -60,7 +44,7 @@ export function banner(scene:T.Scene,p:T.Vector3,a:number,label:string,width:num
  ctx.fillStyle='#091320';ctx.fillRect(0,0,512,80)
  ctx.fillStyle=highlight;ctx.fillRect(0,72,512,8);ctx.font='italic 900 54px Arial';ctx.textAlign='center';ctx.fillText(label,256,58,478)
  const map=new T.CanvasTexture(ctx.canvas);map.colorSpace=T.SRGBColorSpace
- const m=new T.Mesh(new T.PlaneGeometry(width,width/6.4),new T.MeshBasicMaterial({map,side:T.DoubleSide,toneMapped:false}))
+ const m=new T.Mesh(new T.PlaneGeometry(width,width/6.4),new T.MeshBasicMaterial({map,side:T.FrontSide,toneMapped:false}))
  map.anisotropy=4
  m.material.onBeforeCompile=shader=>{
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',T.ShaderChunk.map_fragment.replace('vMapUv','(gl_FrontFacing?vMapUv:vec2(1.-vMapUv.x,vMapUv.y))'))

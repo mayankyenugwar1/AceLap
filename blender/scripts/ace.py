@@ -1,5 +1,5 @@
 """Ace R1 Meridian. Construction coordinates are (lateral, height, forward), metres."""
-import bpy, bmesh, sys, math, struct, json
+import ast, bpy, bmesh, sys, math, struct, json
 from math import sin, cos, pi, sqrt
 from pathlib import Path
 from mathutils import Vector
@@ -97,6 +97,7 @@ def coach(k,body,paint,dark,black,silver,glass,led,tail,weave,accent):
                 t=max(0,(z-u[0])/(v[0]-u[0]))
                 return [x+t*(y-x) for x,y in zip(u[1:],v[1:])]
         return a[-1][1:]
+    global shell, roof
     shell=profiles[k]; roof=roofs[k]
     def sections(a):
         return [u[0]+(v[0]-u[0])*i/7 for u,v in zip(a,a[1:]) for i in range(7)]+[a[-1][0]]
@@ -111,7 +112,7 @@ def coach(k,body,paint,dark,black,silver,glass,led,tail,weave,accent):
         waist=max(low+.022,.59*f)
         top=[(.35*w,h),(.59*w,h-.019),(.79*w,f-.033),(.925*w,f),(.977*w,f-.069)] if k==0 else [(.31*w,h),(.55*w,h-.011),(.68*w,.54*h+.46*f),(.78*w,f-.012),(.863*w,f),(.925*w,f-.016),(.97*w,f-.057)]
         rings.append(ring(top+[(w,max(low+.021,f-.128)),(.995*w,waist),(.966*w,low),(.721*w,low),(.707*w,.156)],z))
-    loft('Monocoque',rings,paint,body,k!=0,False,.006 if k==0 else 0)
+    loft('Monocoque',rings,paint,body,True,False,0)
     def canopy(z):
         w,h=sample(roof,z);b=sample(shell,z)[1]-.03
         return [(w*.38,h),(w*.8,h-.012),(w,h-.049),(w+.046,h-.094),(.869,b+.01),(.793,b-.055)]
@@ -132,14 +133,11 @@ def coach(k,body,paint,dark,black,silver,glass,led,tail,weave,accent):
                 if prev:link('Glazing trim',prev,pt,.031,paint,body)
                 prev=pt
         link('B pillar',(s*.873,sample(shell,-.39)[1],-.39),(s*.701,sample(roof,-.42)[1]-.044,-.42),.031,dark,body)
-        link('Mirror arm',(s*.837,.863,.57),(s*1.041,.963,.49),.021,dark,body)
-        block('Mirror housing',(s*1.045,.983,.495),(.194,.096,.138),paint,body,.042)
-        block('Mirror',(s*1.045,.984,.422),(.152,.068,.016),silver,body,.008)
         block('Seat',(s*.36,.91,-.38),(.425,.413,.153),black,body,.06)
         block('Rocker',(s*.942,.176,0),(.136,.078,1.875),weave,body,.019)
         for z in [-1.37,1.36]:
             loft('Fender return',[[(s*(sample(shell,z+.424*cos(a))[0]+x),.38+r*sin(a),z+r*cos(a)) for x,r in [(-.073,.414),(.012,.415),(.018,.433),(-.047,.458)]] for a in [i*pi/36 for i in range(37)]],paint,body)
-        for x in (.598,.794):
+        for x in outlets:
             for radius,mat,z in [(.088,silver,-2.287),(.071,black,-2.295)]:
                 loft('Tail pipe',[[(s*x+radius*cos(i*pi/14),.338+radius*sin(i*pi/14),t) for i in range(28)] for t in (-2.18,z)],mat,body)
         for j in range(3):block('Diffuser fence',(s*(.115+j*.16),.163,-2.19),(.024,.136,.259),weave,body,.006)
@@ -172,7 +170,7 @@ def coach(k,body,paint,dark,black,silver,glass,led,tail,weave,accent):
             link('Belt trim',(s*.98,.5,-.914),(s*.987,.5,.912),.017,dark,body)
         if k==2:
             def oval(r,d):
-                return [(s*(.733+r*.147*cos(a)),.682+.149*r*sin(a)+d,2.091-.122*r*sin(a)+d) for a in [i*pi/24 for i in range(48)]]
+                return [(s*(.733+r*.147*cos(a)),.682+.149*r*sin(a)+d,2.11-.122*r*sin(a)+d) for a in [i*pi/24 for i in range(48)]]
             loft('Oval bucket',[oval(1.11,-.089),oval(1.08,.023),oval(.89,.039)],dark,body)
             loft('Ellipse LED',[oval(.964,.028),oval(.951,.043),oval(.84,.046),oval(.84,.032)],led,body,True,True)
             for j in (-1,1):block('Projector',(s*(.732+.047*j),.737,2.149),(.047,.044,.046),led,body,.018)
@@ -184,7 +182,15 @@ def coach(k,body,paint,dark,black,silver,glass,led,tail,weave,accent):
             panel('Quarter scoop',s,[(.98,.38,-.719),(1.023,.738,-.89),(.978,.709,-.478)],black,0)
     loft('Wing foil',[[(x,H+lift+y,-2.022+z) for z,y in [(-.15,.03),(-.14,-.012),(.13,-.027),(.141,.008),(.013,.033)]] for x,lift in [(-.985,.039),(-.58,0),(0,[.057,.0,.021][k]),(.58,0),(.985,.039)]],weave,body)
 
+def sample(a,z):
+    for u,v in zip(a,a[1:]):
+        if z<=v[0]:
+            t=max(0,(z-u[0])/(v[0]-u[0]))
+            return [x+t*(y-x) for x,y in zip(u[1:],v[1:])]
+    return a[-1][1:]
+exec(compile((project/'blender/scripts/studio.py').read_text(encoding='utf-8-sig'),'studio.py','exec'))
 def generate():
+    global roof,shell
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system='METRIC'
     paint=material('Paint',(.72,.018,.043),.67,.24)
@@ -203,34 +209,41 @@ def generate():
         accent=material('Coachline',(.95,.016,.022),.41,.19)
         coach(variant-8,body,paint,dark,black,silver,glass,led,tail,weave,accent)
     else:
-        # Longitudinal stations: forward, half beam, spine and fender heights.
-        stations=[(-2.21,.82,.84,.82),(-2.13,.95,.9,.9),(-1.91,1.01,.88,.965),
-                  (-1.37,1.037,.86,1.01),(-.94,.994,.82,.93),(-.55,.956,.805,.84),
-                  (.24,.935,.786,.81),(.85,.976,.78,.9),(1.36,1.01,.735,.934),
-                  (1.82,.98,.645,.795),(2.08,.91,.58,.65),(2.22,.77,.545,.54)]
-        if variant in (5,6,7):
-            # Square shoulders on the touring coupe, bluff muscle nose and tapered grand tourer.
-            stations=[(z,w*(1+(.055 if variant==6 else .042 if variant==5 else -.07)*min(1,abs(z)/2)**5),h+max(0,z-.8)*[.077,.104,.036][variant-5],f+max(0,z-1.25)*[.078,.095,.032][variant-5]) for z,w,h,f in stations]
+        stations=[
+            [[-2.21,0.82,0.84,0.82],[-2.13,0.95,0.9,0.9],[-1.91,1.01,0.88,0.96],[-1.37,1.01,0.86,0.95],[-0.94,0.98,0.86,0.88],[-0.55,0.97,0.84,0.85],[0.24,0.97,0.83,0.84],[0.85,0.98,0.81,0.88],[1.36,1.01,0.77,0.89],[1.82,0.99,0.7,0.8],[2.08,0.95,0.65,0.72],[2.22,0.83,0.6,0.65]],
+            [[-2.21,0.77,0.78,0.76],[-2.13,0.88,0.86,0.83],[-1.91,0.99,0.89,0.93],[-1.37,1.03,0.94,0.99],[-0.94,1,0.93,0.92],[-0.55,0.96,0.89,0.86],[0.24,0.94,0.86,0.86],[0.85,0.97,0.84,0.91],[1.36,1.02,0.81,0.94],[1.82,0.98,0.76,0.85],[2.08,0.93,0.7,0.76],[2.22,0.79,0.66,0.68]],
+            [[-2.21,0.88,0.81,0.81],[-2.13,0.99,0.87,0.88],[-1.91,1.02,0.88,0.94],[-1.37,1.03,0.9,0.98],[-0.94,0.99,0.87,0.91],[-0.55,0.95,0.82,0.84],[0.24,0.94,0.78,0.8],[0.85,0.99,0.73,0.84],[1.36,1.02,0.69,0.87],[1.82,0.99,0.61,0.75],[2.08,0.89,0.56,0.67],[2.22,0.69,0.53,0.57]],
+            [[-2.21,0.84,0.91,0.89],[-2.13,0.94,0.97,0.95],[-1.91,0.99,0.99,0.99],[-1.37,0.99,0.98,0.98],[-0.94,0.98,0.95,0.93],[-0.55,0.97,0.91,0.9],[0.24,0.96,0.89,0.89],[0.85,0.97,0.85,0.91],[1.36,0.99,0.8,0.93],[1.82,0.97,0.74,0.85],[2.08,0.92,0.7,0.78],[2.22,0.82,0.66,0.7]],
+            [[-2.21,0.78,0.8,0.78],[-2.13,0.9,0.85,0.86],[-1.91,0.98,0.91,0.94],[-1.37,1.02,0.96,0.99],[-0.94,1.01,0.93,0.93],[-0.55,0.96,0.85,0.87],[0.24,0.95,0.82,0.84],[0.85,0.97,0.78,0.87],[1.36,1.01,0.74,0.9],[1.82,0.97,0.67,0.78],[2.08,0.88,0.62,0.69],[2.22,0.74,0.58,0.61]],
+            [[-2.21,0.91,0.92,0.9],[-2.13,0.97,0.96,0.94],[-1.91,0.99,0.96,0.95],[-1.37,1,0.95,0.94],[-0.94,0.99,0.93,0.91],[-0.55,0.98,0.91,0.9],[0.24,0.98,0.9,0.89],[0.85,0.99,0.89,0.9],[1.36,1,0.86,0.91],[1.82,0.99,0.82,0.85],[2.08,0.97,0.79,0.81],[2.22,0.91,0.75,0.76]],
+            [[-2.21,0.92,0.88,0.86],[-2.13,0.99,0.94,0.92],[-1.91,1.02,0.97,0.98],[-1.37,1.04,0.98,1],[-0.94,1.01,0.95,0.94],[-0.55,0.97,0.92,0.9],[0.24,0.96,0.91,0.9],[0.85,0.99,0.9,0.95],[1.36,1.03,0.89,0.97],[1.82,1.02,0.85,0.9],[2.08,0.99,0.81,0.84],[2.22,0.94,0.77,0.79]],
+            [[-2.21,0.76,0.83,0.8],[-2.13,0.87,0.9,0.86],[-1.91,0.98,0.92,0.95],[-1.37,1.02,0.95,0.99],[-0.94,0.99,0.93,0.92],[-0.55,0.95,0.88,0.88],[0.24,0.94,0.86,0.87],[0.85,0.96,0.83,0.9],[1.36,1.01,0.8,0.92],[1.82,0.97,0.74,0.83],[2.08,0.91,0.68,0.73],[2.22,0.75,0.63,0.66]]][variant]
         rings=[]
+        shell=stations
         for A,B in zip(stations,stations[1:]):
             for j in range(10 if B!=stations[-1] else 11):
                 z,w,h,f=[a+(b-a)*j/10 for a,b in zip(A,B)]
-                w+=.024*math.exp(-((abs(z)-1.42)/.46)**2)
+                w+=[.024,.032,.035,.017,.031,.014,.029,.026][variant]*math.exp(-((abs(z)-1.42)/.46)**2)
                 f+=.034*math.exp(-((abs(z)-1.35)/.52)**2)
                 dist=min(abs(z-1.36),abs(z+1.37))
                 low=.17 if dist>.435 else .38+sqrt(max(0,.435**2-dist**2))
                 shoulder=max(f-.115,low+.06)
-                side=[(.32*w,h-.006),(.56*w,h-.012),(.72*w,h*.45+f*.55),(.825*w,f+.004),(.886*w,f),
+                side=[(.32*w,h-.006),(.56*w,h-.012),([.72,.66,.77,.73,.63,.8,.76,.61][variant]*w,h*.45+f*.55),(.825*w,f+.004),(.886*w,f),
                       (.945*w,f-.024),(.99*w,shoulder), (w,.6*shoulder+.4*low),
                       (.982*w,low+.026),(.953*w,low),(.74*w,low-.008),(.715*w,.16)]
                 rings.append([(x,y,z) for x,y in side]+[(-x,y,z) for x,y in reversed(side)])
         loft('Sculpted shell',rings,paint,body)
         # Wraparound tinted canopy with a roof blade and an exposed painted perimeter.
-        roof=[(-1.62,.68,.895),(-1.28,.76,1.002),(-.84,.785,1.224),(-.61,.786,1.302),
-              (-.4,.782,1.328),(.04,.777,1.315),(.25,.778,1.276),(.62,.794,1.096),(1.06,.817,.813)]
+        roof=[
+            [[-1.62,0.68,0.89],[-1.28,0.76,1],[-0.84,0.78,1.22],[-0.61,0.79,1.3],[-0.4,0.78,1.33],[0.04,0.77,1.32],[0.25,0.78,1.28],[0.62,0.79,1.1],[1.06,0.82,0.81]],
+            [[-1.84,0.63,0.89],[-1.42,0.72,1.03],[-1.06,0.75,1.2],[-0.84,0.76,1.26],[-0.62,0.76,1.28],[-0.27,0.76,1.26],[-0.09,0.77,1.22],[0.38,0.79,1.05],[0.78,0.81,0.83]],
+            [[-1.47,0.64,0.88],[-0.97,0.7,1.03],[-0.56,0.71,1.17],[-0.34,0.72,1.2],[-0.09,0.73,1.21],[0.22,0.73,1.2],[0.39,0.74,1.16],[0.83,0.78,0.97],[1.36,0.8,0.68]],
+            [[-2.08,0.74,0.95],[-1.87,0.78,1.2],[-1.57,0.79,1.38],[-1.21,0.8,1.42],[-0.72,0.81,1.44],[-0.15,0.81,1.43],[0.19,0.8,1.36],[0.67,0.82,1.11],[1.13,0.84,0.81]],
+            [[-1.89,0.57,0.9],[-1.47,0.66,1.05],[-0.94,0.71,1.22],[-0.68,0.74,1.28],[-0.33,0.76,1.31],[0.07,0.76,1.29],[0.32,0.77,1.23],[0.71,0.79,1.02],[1.17,0.81,0.73]],
+            [[-1.51,0.73,0.94],[-1.21,0.78,1.1],[-0.88,0.8,1.34],[-0.71,0.8,1.38],[-0.43,0.81,1.39],[0.01,0.81,1.38],[0.18,0.81,1.35],[0.58,0.82,1.11],[0.94,0.84,0.87]],
+            [[-1.74,0.7,0.96],[-1.31,0.76,1.13],[-0.99,0.78,1.29],[-0.82,0.79,1.33],[-0.53,0.8,1.34],[-0.23,0.8,1.33],[-0.04,0.79,1.3],[0.4,0.81,1.07],[0.82,0.83,0.89]],
+            [[-2.01,0.61,0.91],[-1.54,0.71,1.03],[-1.14,0.74,1.17],[-0.86,0.75,1.25],[-0.58,0.76,1.29],[-0.19,0.77,1.28],[0.01,0.77,1.24],[0.41,0.79,1.06],[0.86,0.82,0.81]]][variant]
         rings=[]
-        if variant==5: roof=[(z,w,.89+(h-.89)*1.028 if -.85<z<.26 else h) for z,w,h in roof]
-        if variant==7: roof=[(z-.18*max(0,-z),w,h) for z,w,h in roof]
         for z,w,h in roof:
             edge=[(.48*w,h),(.75*w,h-.022),(.85*w,h-.069),(w,.825 if z<.7 else .77),(.97*w,.675)]
             rings.append([(x,y,z) for x,y in edge]+[(-x,y,z) for x,y in reversed(edge)])
@@ -240,29 +253,29 @@ def generate():
         block('Smoked light bridge',(0,.716,-2.256),(1.61,.035,.027),glass,body,.01)
         block('Rear diffuser',(0,.247,-2.19),(1.81,.185,.166),dark,body,.037)
         block('Front splitter',(0,.165,2.134),(1.84,.065,.245),dark,body,.024)
-        block('Front intake',(0,.335,2.226),(1.08,.217,.05),black,body,.022)
+        block('Front intake',(0,.335,2.226),([1.08,1.33,.89,1.12,1.21,.96,1.47,1.36][variant],.217,.05),black,body,.022)
         block('Deck plane',(0,1.07,-1.994),(1.963,.052,.235),dark,body,.022)
         for i in range(-3,4):
             block('Diffuser strake',(i*.137,.206,-2.22),(.021,.179,.212),black,body,.006)
         for s in (-1,1):
             for a,b in zip(roof[1:6],roof[2:7]):
                 link('Canopy rail',(s*a[1]*.81,a[2]-.033,a[0]),(s*b[1]*.81,b[2]-.033,b[0]),.029,paint,body)
-            link('A post',(s*.633,1.245,.25),(s*.677,1.049,.62),.035,paint,body)
-            link('A post lower',(s*.677,1.049,.62),(s*.78,.77,1.035),.035,paint,body)
-            link('C post',(s*.635,1.206,-.84),(s*.82,.862,-1.34),.059,paint,body)
-            link('Window split',(s*.67,1.24,-.48),(s*.791,.82,-.55),.018,dark,body)
-            link('Mirror stay',(s*.765,.88,.62),(s*1.01,.962,.58),.026,dark,body)
-            block('Mirror',(s*1.012,.97,.571),(.222,.1,.14),paint,body,.048)
-            block('Mirror lens',(s*1.015,.977,.501),(.159,.062,.015),silver,body,.007)
+            def rail(i):return (s*roof[i][1]*.815,roof[i][2]-.039,roof[i][0])
+            for i in [0,1,6,7]:link('Pillar',rail(i),rail(i+1),.036 if i>2 else .053,paint,body)
+            link('Window split',rail(4),(s*.79,.82,roof[4][0]-.09),.022,dark,body)
             block('Sill',(s*.94,.175,0),(.133,.128,1.82),dark,body,.026)
             block('Sill accent',(s*1.007,.2,0),(.014,.021,1.65),silver,body,.005)
-            block('Handle',(s*.959,.726,-.398),(.029,.037,.205),dark,body)
             for j in range(4):
                 block('Side gill',(s*(.975+j*.006),.499,-.635-j*.06),(.032,.279,.03),dark,body,.008)
             block('Wing riser',(s*.57,.96,-1.99),(.052,.211,.115),dark,body)
             block('Wing tip',(s*.97,1.07,-1.994),(.025,.126,.251),paint,body,.009)
             block('Lamp surround',(s*.579,.646,-2.252),(.512,.114,.03),black,body)
-            for track in () if variant>=5 else (((.12,.635),(.43,.687),(.77,.7),(.825,.651),(.718,.598),(.49,.606)),((.39,.644),(.66,.66),(.71,.643))):
+            for track in [
+                [[(.12,.635),(.77,.7),(.825,.651),(.718,.598),(.49,.606)]],
+                [[(.04,.697),(.65,.697),(.81,.651),(.66,.617),(.4,.62)]],
+                [[(.29,.72),(.52,.62),(.82,.705)],[(.52,.62),(.76,.62)]],
+                [[(.75,.554),(.8,.74),(.61,.74),(.6,.602)]],
+                [[(.16,.607),(.59,.717),(.84,.68)],[(.59,.67),(.81,.64)]],[],[],[]][variant]:
                 for a,b in zip(track,track[1:]):
                     link('Folded LED',(s*a[0],a[1],-2.284),(s*b[0],b[1],-2.284),.014,tail,body)
             for j in range(6):
@@ -276,7 +289,7 @@ def generate():
                 block('Daylight blade',(s*.613,y,2.251),(.384,.018,.017),led,body,.007,s*.105)
             for j in range(3):
                 block('Brake duct',(s*.694,.284+.046*j,2.205),(.237,.023,.068),dark,body,.009)
-            for x in (.598,.794):
+            for x in outlets:
                 for radius,mat,z in [(.088,silver,-2.287),(.071,black,-2.295)]:
                     loft('Tail pipe',[[(s*x+radius*cos(i*pi/14),.338+radius*sin(i*pi/14),t) for i in range(28)] for t in (-2.18,z)],mat,body)
         # Meridian Club Sport trim, fitted to the shell's longitudinal stations.
@@ -324,10 +337,13 @@ def generate():
             for d in (-1,1):
                 link('Split spoke',(s*.144,.045*cos(a),.045*sin(a)),(s*.128,.282*cos(a+d*[.215,.07,.15,.27,.09,.035,.122,.05,.285,.055,.155][variant]),.282*sin(a+d*[.215,.07,.15,.27,.09,.035,.122,.05,.285,.055,.155][variant])),.018,silver,pivot)
             block('Wheel nut',(s*.17,.043*cos(a),.043*sin(a)),(.012,.017,.017),dark,pivot,.005)
-        for i in range(16):
-            a=i*pi/8
-            block('Rotor slot',(s*.082,.194*cos(a),.194*sin(a)),(.006,.013,.013),black,pivot,.002)
-        block('Fixed caliper',(center[0]+s*.097,.38,center[2]-.172),(.047,.223,.096),amber,body,.019)
+        lathe('Turned bead',[(.142,.291),(.158,.289),(.158,.294),(.145,.296)],rotor)
+        lathe('Hub cap',[(.165,.001),(.175,.001),(.175,.042),(.171,.046)],dark)
+        lathe('Lock ring',[(.172,.037),(.177,.039),(.177,.042),(.172,.043)],accent)
+        for i in range(22):
+            a=i*pi/11
+            block('Rotor slot',(s*.082,.194*cos(a),.194*sin(a)),(.006,.013,.013),black,pivot,0)
+        block('Fixed caliper',(center[0]+s*.097,.38,(1.36 if center[2]>0 else -1.37)-.172),(.047,.223,.096),amber,body,.019)
     if variant<8:
         for s in (-1,1):
             for i in range(5):
@@ -383,9 +399,9 @@ def generate():
             loft('Venturi vane',[[(x+dx,y,z) for dx,y in [(-.016,.245),(.016,.245),(.011,h),(-.011,h)]] for z,h in [(-2.307,.115),(-2.18,.093),(-1.89,.15)]],kit['DiffuserKit'],body)
         sampleH=[.666,.889,.688][variant-8] if variant>=8 else .768
         for j in range(5):
-            block('Bonnet shutter',(s*.262,(.768 if variant<8 else sampleH)-.018*j,1.33+j*.09),(.223,.048,.072),kit['HoodKit'],body,.012)
+            block('Bonnet shutter',(s*.262,(sample(stations,1.33+j*.09)[1] if variant<8 else sampleH-.018*j),1.33+j*.09),(.223,.048,.072),kit['HoodKit'],body,.012)
         link('Swan neck',(s*.51,.852,-1.84),(s*.56,1.205,-2.016),.035,kit['WingKit'],body)
-        for x in (.598,.794):
+        for x in outlets:
             loft('Titanium collar',[[(s*x+r*cos(i*pi/18),.338+r*sin(i*pi/18),z) for i in range(36)] for z,r in [(-2.25,.092),(-2.318,.095),(-2.322,.077),(-2.284,.075)]],kit['PipeKit'],body,True,True)
         for j in range(3):
             block('Door stitch',(s*.752,.854+j*.018,.025),(.027,.01,.71),kit['Cabin'],body,.003)
@@ -409,25 +425,6 @@ def generate():
             if variant==7:
                 for j in range(5):block('Grille bar',(s*.274,.263+j*.039,2.269),(.506,.014,.028),silver,body,.003)
                 link('Tail sweep',(0,.674,-2.29),(s*.82,.731,-2.29),.019,tail,body)
-    for ob in (body.children if variant<8 else []):
-        for vertex in ob.data.vertices:
-            x,nz,y=vertex.co; z=-nz
-            wing=ob.name.startswith(('GT airfoil','Swan neck','Wing','Twin foil','Deck plane'))
-            if ob.name.startswith(('GT airfoil','Swan neck')): pass
-            elif wing:
-                y=.88+(y-.88)*[1,1,.71,1.39,1.74,1.17,.63,.36][variant]
-            elif y>.86 and -1.78<z<1.14:
-                cabin=min(1,(y-.86)*2.1)
-                y=.86+(y-.86)*[1,.91,.78,1.16,.85,1.21,1.17,.99][variant]
-                z+=cabin*[0,-.185,.16,-.08,.09,-.107,-.19,-.22][variant]
-                x*=1+cabin*[0,.035,-.11,.015,-.058,.033,.054,-.012][variant]
-            if z>1.78:
-                z+=(z-1.78)*[0,.13,-.14,-.09,.17,-.06,.045,.045][variant]
-                y+=max(0,y-.32)*(z-1.78)*[0,-.22,-.33,.31,-.32,.42,.27,.12][variant]
-            if ob.name.startswith('Sculpted shell'):
-                y+=max(0,y-.83)*math.exp(-((abs(z)-1.37)/.49)**2)*[.09,.24,.35,.09,.18,-.2,.07,-.06][variant]
-            vertex.co=(x,-z,y)
-        ob.data.update()
     reverse=material('ReverseLamp',(.27,.31,.35),.22,.16)
     for side in [-1,1]:
         block('Reverse bezel',(side*.394,.554,-2.281),(.175,.05,.062),black,body,.008)
@@ -449,11 +446,74 @@ def generate():
     for j in [0,16,24]:
         link('Wheel spoke',(.36,.954,.143),rimpoint(j),.014,silver,body)
     block('Hub',(.36,.954,.143),(.092,.077,.048),dark,body,.016)
+    for s in (-1,1):
+        z=roof[-1][0]*.59
+        y=sample(shell,z)[1]+.097
+        link('Mirror stay',(s*.764,y-.06,z),(s*1.018,y+.05,z-.08),.022,dark,body)
+        block('Mirror housing',(s*1.023,y+.062,z-.08),(.203,.086+.005*(variant%5),.14),paint,body,.036)
+        block('Mirror lens',(s*1.023,y+.062,z-.15),(.162,.063,.012),silver,body,.005)
+        a=-.57-dr; b=min(.81,z+.11)
+        def panel(t,h):
+            w,_,f=sample(shell,t)
+            return (s*(w*(1-.06*max(0,(h-.54)/.24))+.025*math.exp(-((abs(t)-1.42)/.46)**2)),h,t)
+        points=[panel(t,h) for t,h in [(a,.78),(a-.05,.56),(a+.04,.29),(.1,.27),(b-.02,.29),(b,.54),(b-.05,.78)]]
+        for u,v in zip(points,points[1:]):link('Door shut',u,v,.005,black,body)
+        link('Flush latch',panel(a+.04,.707),panel(a+.207,.707),.016,silver,body)
+        t=roof[-1][0]-.08
+        link('Wiper',(s*.06,sample(roof,t)[1]+.012,t),(s*.551,sample(roof,t-.055)[1]-.008,t-.055),.011,black,body)
+    # Profile-specific shoulder highlights and bonnet returns, in unshifted axle space.
+    waist,bulge,sweep,split,depth=[
+        (.54,.024,.09,.43,.014),(.48,.052,.21,.36,.026),(.62,.043,.13,.49,.022),
+        (.58,.019,.04,.41,.019),(.52,.036,.16,.38,.027),(.59,.018,.03,.45,.012),
+        (.57,.044,.07,.34,.039),(.49,.048,.22,.33,.028),(.64,.037,.17,.47,.015),
+        (.53,.028,.054,.37,.018),(.50,.041,.24,.32,.016)][variant]
+    for ob in body.children:
+        if not ob.name.startswith(('Monocoque','Sculpted shell')):continue
+        for v in ob.data.vertices:
+            x,neg,y=v.co;z=-neg
+            shoulder=math.exp(-((y-waist)/.141)**2)*max(0,1-(z/.96)**2)**2
+            hip=math.exp(-((z+1.39)/.47)**2)*max(0,min(1,(y-.69)*5))
+            if abs(x)>.8:v.co.x+=math.copysign(bulge*(hip-.74*shoulder),x)
+            if y>.45 and abs(x)<.7 and z>.8:
+                v.co.z+=depth*math.exp(-((abs(x)-.31)/.24)**2)*max(0,1-((z-1.48)/.68)**2)
+        ob.data.update()
+    for s in [-1,1]:
+        line=[]
+        for j in range(12):
+            t=j/11;z=roof[-1][0]+.06+(2.037-roof[-1][0])*t
+            x=split-sweep*t
+            h=sample(shell,z)[1]+depth*math.exp(-((x-.31)/.24)**2)*max(0,1-((z-1.48)/.68)**2)
+            line.append((s*x,h-.006,z))
+        for a,b in zip(line,line[1:]):link('Bonnet shut',a,b,.004,black,body)
+        for x in outlets:
+            loft('Rolled exhaust lip',[[(s*x+r*cos(i*pi/18),.338+r*sin(i*pi/18),z) for i in range(36)] for z,r in [(-2.278,.089),(-2.299,.086),(-2.3,.075),(-2.289,.073)]],rotor,body,True,True)
+        if variant<8:
+            for j in range(7):
+                x=s*(.061+j*.063)
+                link('Radiator fin',(x,.252,2.255),(x+s*sweep*.27,.416,2.255),.007,dark,body)
+        if variant==10:
+            for j in [-1,1]:
+                for k in [-1,1]:
+                    link('Matrix lamp',(s*(.735+j*.043),.68+k*.047,2.129),(s*(.735+j*.043),.68+k*.047,2.161-k*.035),.022,led,body)
+        if variant==8:
+            for j in range(4):
+                link('Blade strut',(s*(.43+.085*j),.22,2.224),(s*(.5+.085*j),.375,2.17),.012,dark,body)
+    studio(body,paint,dark,black,silver,glass,led,tail,weave,accent,rotor,kit)
+    for ob in body.children:
+        if ob.type!='MESH':continue
+        for vertex in ob.data.vertices:
+            z=-vertex.co.y
+            vertex.co.y-=(df if z>0 else -dr)*max(0,min(1,abs(z)/.86,(2.005-abs(z))/.19))
+        ob.data.update()
     bpy.context.scene.render.fps=60
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(source))
 
 for variant,model in enumerate(['AceR1','PhantomGT','VortexX','Nightblade','ApexRS','Vector36','Ironvale','Solace','VortexSVX','BavarianM46','Falcon992']):
+    if variant==9: continue  # bespoke shell is exported by e46.py
+    if any(arg.startswith('--only=') and model not in arg[7:].split(',') for arg in sys.argv):continue
+    df,dr,*outlets=ast.literal_eval((project/'src/fit.ts').read_text().split('=')[1])[variant]
+    wheels={name:(x,y,1.36+df if z>0 else -1.37-dr) for name,(x,y,z) in wheels.items()}
     if '--premium' in sys.argv and variant<8: continue
     source=project/'blender/source'/(model+'.blend')
     target=project/'assets/models'/(model+'.glb')

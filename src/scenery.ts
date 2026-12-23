@@ -21,20 +21,23 @@ export function towerSkin(){
 }
 export function terrainShape(type:number){
  if(type===6){
- const g=new T.CylinderGeometry(.84,1,1,13,8)
- const p=g.attributes.position
+ // Eroded shoulders, offset crown and shallow seams. All cuts share a single mesh.
+ const g=new T.CylinderGeometry(.54,1,1,19,13),p=g.attributes.position
  for(let i=0;i<p.count;i++){
- const x=p.getX(i),z=p.getZ(i),y=p.getY(i)
- const variation=.87+.096*Math.sin(6*x+z)+.066*Math.sin(13*y+8*z)
- p.setXYZ(i,x*variation,y+.065*Math.sin(4*x+z*4),z*variation)
+  const x=p.getX(i),z=p.getZ(i),y=p.getY(i),t=y+.5
+  const theta=Math.atan2(z,x)
+  const shelf=.043*Math.sin(37*y+z*1.5)+.025*Math.cos(63*y+x*2)
+  const r=.92+.08*Math.sin(theta*5)+.095*Math.cos(theta*3+t*2)+shelf-.15*t**9
+  p.setXYZ(i,x*r+.14*t,y+t*(.088*Math.sin(x*5+z*2)+.04*Math.sin(z*11)),z*r-.075*t)
  }
  g.computeVertexNormals();return g
  }
- const g=new T.ConeGeometry(1,1,11,12)
- const p=g.attributes.position
+ // Ragged downward-facing boughs, welded angular seam.
+ const g=new T.ConeGeometry(1,1,13,16),p=g.attributes.position
  for(let i=0;i<p.count;i++){
- const y=p.getY(i),r=(i%24<12?.74:1.07)*(.93+.15*Math.cos(i%12*9.7))
- p.setXYZ(i,r*p.getX(i),y-.035*Math.cos(i%12*7),r*p.getZ(i))
+  const y=p.getY(i),j=i%14%13,k=Math.round((.5-y)*16)
+  const spread=(k%2?.99:.62)*(.91+.19*Math.sin(j*9.71+k*1.77))
+  p.setXYZ(i,spread*p.getX(i),y-(k%2?.059+.029*Math.cos(j*4+k):0),spread*p.getZ(i))
  }
  g.computeVertexNormals();return g
 }

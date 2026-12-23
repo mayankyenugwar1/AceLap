@@ -7,9 +7,9 @@ const browser=await pup.launch({executablePath:chrome?'C:/Program Files/Google/C
 try{
 const p=await browser.newPage(),fail=[]
 p.on('pageerror',e=>{console.log('ERROR',e);fail.push(e)})
-p.on('console',m=>{if(m.type()==='error'||/verified|procedural/.test(m.text()))console.log(m.text().slice(0,340));if(m.type()==='error')fail.push(m.text())})
+p.on('console',m=>{if(m.type()==='error'||/verified|procedural/.test(m.text()))console.log(m.text().slice(0,340));if(m.type()==='error'||m.text().includes('Using procedural'))fail.push(m.text())})
 p.on('response',r=>{if(r.status()>=400){console.log(r.url().slice(0,130));fail.push(r.status())}})
-await p.setViewport({width:940,height:560})
+await p.setViewport({width:720,height:420})
 const wait=t=>new Promise(r=>setTimeout(r,t)),shot=async n=>{await wait(600);await p.screenshot({path:'legacy'+(process.argv[5]||'')+n+'.jpg',quality:90})}
 const click=async t=>{console.log(t);await p.waitForFunction(t=>[...document.querySelectorAll('main button')].some(b=>b.innerText.toLowerCase().includes(t)),{timeout:60000},t);await p.evaluate(t=>[...document.querySelectorAll('main button')].find(b=>b.innerText.toLowerCase().includes(t)).click(),t)}
 
@@ -18,7 +18,7 @@ await p.evaluateOnNewDocument(()=>{
  // Fixed 100 ms animation intervals for regression playback only.
  const frame=requestAnimationFrame.bind(window)
  let virtual=performance.now()
- window.requestAnimationFrame=fn=>frame(()=>fn(virtual+=100))
+ window.requestAnimationFrame=fn=>frame(()=>fn(virtual+=120))
  const compressor=AudioContext.prototype.createDynamicsCompressor
  AudioContext.prototype.createDynamicsCompressor=function(){
  const node=compressor.call(this),meter=this.createAnalyser(),samples=new Float32Array(1024)
@@ -59,13 +59,20 @@ for(const id of [8,9,10,0,1,2,3,4,5,6,7]){
  await p.keyboard.down('w');await p.keyboard.down('Shift')
  await p.waitForFunction(()=>parseInt(document.querySelector('#speed b')?.textContent)>30,{timeout:60000})
  console.log('MOVING',id)
- if(id===8)await p.keyboard.press('c')
+ await p.keyboard.down('v');await p.keyboard.down('v');await p.keyboard.up('v')
+ check.equal((await read()).camera,3)
+ if(id===8||id===9||id===10)await shot('cabin'+id)
+ for(const mode of [2,5,1,4]){
+  await p.keyboard.press('v');check.equal((await read()).camera,mode)
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))))
+ }
  await p.waitForFunction(n=>JSON.parse(localStorage['ace.v1']).total>n,{timeout:60000},data.total)
  await p.keyboard.up('w');await p.keyboard.up('Shift')
  const result=await read()
  check.equal(result.total,data.total+1);check(result.credits>data.credits)
  console.log('FINISHED',id,result.records.at(-1),await p.evaluate(()=>window.peak))
  await click('main menu')
+ if([10,3].includes(id)){await p.reload({timeout:90000});await p.waitForSelector('nav button',{timeout:90000});await p.evaluate(()=>{if(document.body.innerText.includes('SKIP'))document.querySelector('nav button').click()})}
 }
 await p.reload();await p.waitForSelector('nav button',{timeout:60000})
 const data=await read()

@@ -1,6 +1,10 @@
-import {dress,type Kit} from './workshop.ts'
+import {racer} from './driver.ts'
+import {trim} from './cabin.ts'
+import {fit} from './fit.ts'
+import {blackGlass,brakes,dress,type Kit} from './workshop.ts'
 import {meridian} from './meridian.ts'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {assembly} from './automotive.ts'
 import * as T from 'three'
 export const V=T.Vector3
 export function mesh(parent:T.Object3D,g:T.BufferGeometry,color:T.ColorRepresentation,x=0,y=0,z=0,lit=false){
@@ -11,7 +15,7 @@ export function box(p:T.Object3D,c:T.ColorRepresentation,w:number,h:number,d:num
  return mesh(p,new T.BoxGeometry(w,h,d),c,x,y,z,lit)
 }
 // Bake rigid mesh details into two vertex-colour batches per moving assembly.
-function bake(group:T.Group,skip:Set<T.Object3D>){
+export function bake(group:T.Group,skip:Set<T.Object3D>){
  for(const lit of [true,false]){
  const parts:T.BufferGeometry[]=[]
  for(const o of [...group.children]){
@@ -47,8 +51,11 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
   chassis.add(imported.body)
   wheels.push(...imported.wheels)
   root.add(chassis,...wheels)
-  for(const x of [-.794,-.598,.598,.794]){
-   const outlet=kit.PipeKit?-2.324:-2.298
+  const pipes=fit[id].slice(2)
+  chassis.userData.pipe=pipes.reduce((a,b)=>a+b)/pipes.length
+  chassis.userData.sideExit=false
+   for(const x of pipes.flatMap(x=>[x,-x])){
+   const outlet=id===11?(kit.PipeKit?-2.343:-2.333):kit.PipeKit?-2.324:-2.298
    const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
     blending:T.AdditiveBlending,uniforms:{fire:{value:0},phase:{value:0},intensity:{value:0}},
     vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -59,11 +66,16 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
      vec3 col=fire>.5?vec3(1.,.29,.045):mix(vec3(.028,.22,1.),vec3(.54,.91,1.),core*core);
      gl_FragColor=vec4(col,intensity*(1.-z)*ripple*.74);
     }`})
-   const plume=new T.Mesh(new T.CylinderGeometry(.003,.068,1,12,5,true).translate(0,.5,0),material)
+   const plume=new T.Mesh(new T.CylinderGeometry(.003,id===11?.047:.068,1,12,5,true).translate(0,.5,0),material)
    plume.rotation.x=-Math.PI/2;plume.position.set(x,.338,outlet);chassis.add(plume);jets.push(plume)
    const tip=mesh(chassis,new T.PlaneGeometry(.204,.204),0x76dfff,x,.338,outlet,true)
    Object.assign(tip.material,{map:feather(),transparent:true,blending:T.AdditiveBlending,depthWrite:false})
-   tip.rotation.y=Math.PI;jets.push(tip)
+   tip.rotation.y=Math.PI
+   if(id===9){
+    plume.position.set(x,.139,kit.PipeKit?-2.352:-2.34);plume.scale.x=.7;plume.scale.z=.7
+    tip.position.copy(plume.position)
+   }
+   jets.push(tip)
   }
  }else{
  const width=[1,1.04,1.09,.97,1.06][id],roof=[1.27,1.18,1.1,1.35,1.22][id]
@@ -80,6 +92,7 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  for(const s of [0,rows.length*6-6])for(let j=1;j<5;j++)idx.push(s,s+j,s+j+1)
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals()
  const body=mesh(root,g,color);body.material.side=T.DoubleSide;body.castShadow=true
+ if(color===glass&&id!==9&&kit.Tint!==1&&body.material instanceof T.MeshStandardMaterial){body.name="SmokeGlass";blackGlass(body.material,kit.Tint)}
  }
  const nose=2.2+id*.045,tail=[.88,.77,.92,1,.94][id]
  shell(paint,[[-2.22,.76,.33,tail-.08],[-2.13,.93,.23,tail],[-1.82,.99,.2,tail+.05],[-1.37,1.015,.18,1.01],[-.7,.96,.18,.88],[.05,.91,.16,.79],[.89,.968,.17,.82],[1.36,1,.18,.89],[1.75,.98,.19,.81],[nose-.18,.91,.22,.65],[nose,.76,.24,.54]])
@@ -121,29 +134,36 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  for(const obj of [...root.children])if(!wheels.includes(obj as T.Group))chassis.add(obj)
  root.add(chassis)
  const keep=new Set<T.Object3D>(jets)
- for(const o of chassis.children)if(o instanceof T.Mesh&&tails.includes(o.material))keep.add(o)
+ for(const o of chassis.children)if(o instanceof T.Mesh&&(tails.includes(o.material)||o.name==="SmokeGlass"))keep.add(o)
  bake(chassis,keep)
  wheels.forEach(w=>bake(w,keep))
  }
- const shadow=mesh(root,imported?new T.PlaneGeometry(2.68,5.15):new T.PlaneGeometry(2.16,4.6),0x04060a,0,imported?.022:.035,0,true)
+ const shadow=mesh(root,imported?new T.PlaneGeometry(2.92,5.54):new T.PlaneGeometry(2.16,4.6),0x04060a,0,imported?.022:.035,0,true)
  if(imported){
   const canvas=document.createElement('canvas')
   canvas.width=128;canvas.height=256
   const ctx=canvas.getContext('2d')!
-  ctx.filter='blur(6px)';ctx.fillStyle='#fff'
+  ctx.filter='blur(8px)';ctx.fillStyle='#fff'
   ctx.beginPath();ctx.roundRect(15,18,98,220,23);ctx.fill()
+  ctx.filter='blur(2px)'
+  for(const w of wheels){
+   const x=64+w.position.x*128/2.92,y=128+w.position.z*256/5.54
+   ctx.beginPath();ctx.ellipse(x,y,10,15,0,0,Math.PI*2);ctx.fill()
+  }
   shadow.material.map=new T.CanvasTexture(canvas)
   shadow.material.depthWrite=false
  }
  shadow.renderOrder=2;shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.86
  const cockpit=new T.Group();root.add(cockpit)
- box(cockpit,black,1.92,.24,.6,0,.81,.64)
- box(cockpit,0x39e6ff,.36,.07,.02,.32,.898,.326,true)
- const steering=mesh(cockpit,new T.TorusGeometry(.185,.025,8,32),black,.32,.865,.345)
- box(steering,0x424758,.35,.043,.038,0,0,0)
- for(const s of [-1,1])box(cockpit,black,.065,1.45,.086,s*.76,1.1,.69).rotation.x=-.77
+ let instruments:ReturnType<typeof trim>|undefined
+ function dashboard(...args:Parameters<ReturnType<typeof trim>>){
+  instruments??=trim(cockpit,id,kit.Cabin||0,kit.Fabric||0)
+  instruments(...args)
+ }
  const reverse=root.getObjectByName('ReverseLamp') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
- if(imported)dress(root,kit,plate,finish,rim)
+ const signals=id===9||id===11?[]:['SignalL','SignalR'].map(n=>root.getObjectByName(n) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>)
+ const calipers=imported?brakes(root,wheels,kit,rim,id):[]
+ if(imported)dress(root,kit,plate,finish,rim,id)
  const paintMesh=root.getObjectByName('Paint') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  const scar=paintMesh?.material.userData.scar?.value as T.Vector4
  const reflection=new T.Group()
@@ -152,22 +172,42 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  patch.rotation.x=-Math.PI/2;patch.renderOrder=3
  Object.assign(patch.material,{map:feather(),depthWrite:false,transparent:true,blending:T.AdditiveBlending})
  }
+ const driver=racer(chassis,id)
+ const lamps=assembly(root,reflection,id)
  const flare=new T.PointLight(0x338bff,0,2.4)
  flare.position.set(0,.36,-2.45)
- function animate(speed=0,turn=0,brake=false,boost=0,roll=0,pitch=0,inside=false,pop=0,curb=0){
- if(reflection.parent)for(const m of reflection.children)if(m instanceof T.Mesh)m.material.opacity=brake?.42:.084
+ function animate(speed=0,turn=0,brake=false,boost=0,roll=0,pitch=0,inside=false,pop=0,travel?:Float64Array,springs?:Float64Array,sceneLighting=false){
+ if(!lamps&&reflection.parent)for(const m of reflection.children)if(m instanceof T.Mesh)m.material.opacity=brake?.42:.084
+ if(signals.length){
+  const blink=Math.floor(performance.now()/395)%2===0
+  for(let i=0;i<2;i++)if(signals[i]){
+   const active=blink&&(i===0?turn>.14:turn<-.14)
+   signals[i].material.emissive.setHex(active?0xff7805:0)
+   signals[i].material.emissiveIntensity=active?2.8:0
+  }
+  if(reverse)reverse.material.emissiveIntensity=1.85
+ }
  if(reverse)reverse.material.emissive.setHex(speed<0?0xe2edff:0)
  if(flare.parent){flare.intensity=boost*2+pop;flare.color.setHex(boost>.1?0x338bff:0xff7834)}
  const overrun=pop>0&&boost<.05
  if(overrun)boost=pop*.52
- chassis.visible=!inside;cockpit.visible=inside;steering.rotation.z=turn*3
- chassis.position.y=curb*.012*Math.sin(performance.now()*.064)+[0,-.025,.048][kit.Ride||0]-Math.abs(roll)*.17-Math.abs(pitch)*.14;chassis.rotation.z=roll;chassis.rotation.x=-pitch
+ if(!inside)driver.steer(turn)
+ chassis.visible=!inside;cockpit.visible=inside
+ if(springs){
+  const [fl,fr,rl,rr]=springs
+  roll+=(fl+rl-fr-rr)/3.68
+  pitch+=(fl+fr-rl-rr)/5.46
+ }
+ chassis.position.y=(springs?(springs[0]+springs[1]+springs[2]+springs[3])*.25:0)+[0,-.025,.048][kit.Ride||0]-Math.abs(roll)*.17-Math.abs(pitch)*.14;chassis.rotation.z=roll;chassis.rotation.x=-pitch
 
- wheels.forEach(w=>{const onCurb=curb&&Math.sign(w.position.x)===-Math.sign(curb)
- const lift=onCurb?.055:0
- w.position.y+=(.38+lift-w.position.y)*(1-Math.exp(-Math.abs(speed)*5))
- w.rotation.order='YXZ';w.rotation.x=(w.rotation.x+speed/.38)%(2*Math.PI);if(w.position.z>0)w.rotation.y=turn})
- if(imported)imported.brake.emissiveIntensity=brake?5:1.1
+ wheels.forEach((w,i)=>{
+ const index=(w.position.z>0?0:2)+(w.position.x<0?1:0)
+ w.position.y=.38+(travel?.[index]??0)
+ w.rotation.order='YXZ';w.rotation.x=(w.rotation.x+speed/.38)%(2*Math.PI);if(w.position.z>0)w.rotation.y=turn*(1+.19*Math.sign(w.position.x)*turn)
+ if(calipers[i]){calipers[i].position.copy(w.position);calipers[i].rotation.y=w.rotation.y}
+ })
+ if(lamps){if(!sceneLighting)lamps(0,0,brake)}
+ else if(imported)imported.brake.emissiveIntensity=brake?5:1.1
  tails.forEach(m=>m.color.set(brake?0xff9282:0xff0033));jets.forEach((m,i)=>{
   m.visible=boost>.012
   if(!m.visible)return
@@ -188,9 +228,10 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  if(['Forged','Intake','Graphite'].includes(o.name))medium.push(o)
  })
  const detail=(distance:number,quality:number)=>{
+ driver.group.visible=distance<28+quality*6
  for(const o of small)o.visible=distance<24+quality*8
  for(const o of medium)o.visible=distance<49+quality*13
  root.visible=root.visible&&distance<245
  }
- animate();return {root,reflection,cockpit,scar,flare,animate,detail,chassis,rear:wheels.filter(w=>w.position.z<0)}
+ animate();return {dashboard,lamps,root,reflection,cockpit,scar,flare,animate,detail,chassis,rear:wheels.filter(w=>w.position.z<0)}
 }

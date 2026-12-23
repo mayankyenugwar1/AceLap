@@ -1,3 +1,4 @@
+import {surfaces} from './tuning.ts'
 ﻿import * as T from 'three'
 import type {Driver} from './race'
 const V=T.Vector3
@@ -25,11 +26,12 @@ export function tireCloud(scene:T.Scene){
  }`})
  const points=new T.Points(g,m);points.frustumCulled=false;scene.add(points)
  let cursor=0,budget=0,alive=1
- return (dt:number,p:Driver,contacts:T.Vector3[],quality:number)=>{
- const dirt=Math.abs(p.x)>7.5
- const amount=quality&&p.speed>4?Math.max(p.squeal,p.scrub*.45,dirt?.4:0,p.contact?.5:0):0
+ return (dt:number,p:Driver,contacts:T.Vector3[],quality:number,water=0)=>{
+ const dirt=['sand','gravel','grass'].includes(p.surface)
+ const spray=water*Math.min(.55,p.speed*.007)
+ const amount=quality&&p.speed>4?Math.max(p.squeal,p.scrub*.45,dirt?.4:spray,p.contact?.5:0):0
  if(!amount&&!alive){points.visible=false;return}
- m.uniforms.tint.value.set(dirt?0xcda87b:0xe3e9ef)
+ m.uniforms.tint.value.set(spray>.08?0xc6dae5:surfaces[p.surface].tint)
  alive=0
  for(let i=0;i<count;i++){
  const a=age.getX(i)
@@ -51,10 +53,10 @@ export function tireCloud(scene:T.Scene){
 export function optics(r:T.WebGLRenderer){
  const size=new T.Vector2(),screen=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
  let image=new T.FramebufferTexture(1,1)
- const u={frameTex:{value:image},power:{value:0},clock:{value:0},leftJet:{value:new T.Vector2()},rightJet:{value:new T.Vector2()}}
+ const u={blurScale:{value:1},halo:{value:0},frameTex:{value:image},power:{value:0},clock:{value:0},leftJet:{value:new T.Vector2()},rightJet:{value:new T.Vector2()}}
  const mat=new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
- fragmentShader:`varying vec2 v;uniform sampler2D frameTex;uniform float power,clock;uniform vec2 leftJet,rightJet;
+ fragmentShader:`varying vec2 v;uniform sampler2D frameTex;uniform float blurScale,halo;uniform float power,clock;uniform vec2 leftJet,rightJet;
  float heat(vec2 p){vec2 d=(v-p)*vec2(22.,13.);return max(0.,1.-dot(d,d));}
  void main(){
  vec2 d=v-vec2(.5,.51);float edge=smoothstep(.32,.61,length(d));
@@ -62,17 +64,22 @@ export function optics(r:T.WebGLRenderer){
  vec2 uv=v+power*h*.0024*vec2(sin(v.y*244.-clock*39.),cos(v.x*173.+clock*28.));
  vec3 c=texture2D(frameTex,uv).rgb;
  if(edge>.001){
- vec2 stepUV=d*edge*power*.009;
+ vec2 stepUV=d*edge*power*.009*blurScale;
  c=(c+texture2D(frameTex,uv-stepUV).rgb+texture2D(frameTex,uv-2.*stepUV).rgb+texture2D(frameTex,uv-3.*stepUV).rgb)*.25;
  float a=atan(d.y,d.x);
  float stripe=pow(max(0.,cos(113.*a+sin(31.*a)*3.)),32.);
  c+=vec3(.12,.15,.18)*power*edge*stripe*max(0.,sin(length(d)*29.-clock*13.+floor(a*18.)));
  }
+ if(halo>0.){
+   vec2 ix=vec2(.002,.003);
+   vec3 glow=texture2D(frameTex,uv+ix).rgb+texture2D(frameTex,uv-ix).rgb+texture2D(frameTex,uv+vec2(-ix.x,ix.y)).rgb+texture2D(frameTex,uv+vec2(ix.x,-ix.y)).rgb;
+   c+=max(glow-vec3(2.7),vec3(0.))*halo;
+ }
  gl_FragColor=vec4(c,1.);
  }`})
  screen.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
  const v=new V()
- return (power:number,camera:T.Camera,chassis:T.Group,visible:boolean)=>{
+ return (power:number,camera:T.Camera,chassis:T.Group,visible:boolean,blur=2,bloom=2)=>{
  if(power<.01)return
  r.getDrawingBufferSize(size)
  if(image.image.width!==size.x||image.image.height!==size.y){
@@ -80,10 +87,10 @@ export function optics(r:T.WebGLRenderer){
  }
  for(const s of [-1,1]){
  const pt=s<0?u.leftJet.value:u.rightJet.value
- v.set(s*.696,.39,-2.59).applyMatrix4(chassis.matrixWorld).project(camera)
+ ;(chassis.userData.sideExit?v.set(-1.21,.193,-.385+s*.065):v.set(s*(chassis.userData.pipe??.696),.39,-2.59)).applyMatrix4(chassis.matrixWorld).project(camera)
  if(visible&&Math.abs(v.z)<1)pt.set(.5+.5*v.x,.5+.5*v.y);else pt.set(-2,-2)
  }
- u.power.value=power;u.clock.value=performance.now()*.001
+ u.blurScale.value=blur*.5;u.halo.value=bloom*.033;u.power.value=power;u.clock.value=performance.now()*.001
  r.copyFramebufferToTexture(image)
  const auto=r.autoClear;r.autoClear=false;r.render(screen,cam);r.autoClear=auto
  }
@@ -110,5 +117,32 @@ export function sparks(scene:T.Scene){
  pos.setXYZ(n++,x,y,z);pos.setXYZ(n++,x-s.v.x*l,y-s.v.y*l,z-s.v.z*l)
  }
  streaks.visible=n>0;geo.setDrawRange(0,n);pos.needsUpdate=true
+ }
+}
+
+// A single draw call at the physical timing gate, including sprint and drag finishes.
+export function streamers(scene:T.Scene,centre:T.Vector3,tangent:T.Vector3,count:number){
+ const sheets=new T.InstancedMesh(new T.PlaneGeometry(.055,.125),
+  new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false}),count)
+ sheets.frustumCulled=false
+ const chip=new T.Object3D()
+ sheets.position.copy(centre);sheets.rotation.y=Math.atan2(tangent.x,tangent.z)
+ sheets.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ const colours=[0xffd060,0xfff2b4,0xc9892f,0xffefce,0xffce59].map(n=>new T.Color(n))
+ for(let i=0;i<count;i++)sheets.setColorAt(i,colours[i%5])
+ scene.add(sheets)
+ return {
+  update(t:number){
+   for(let i=0;i<count;i++){
+    const phase=i*2.39996,age=(t*.52+(i*.618)%1*2.25)%2.25
+    const speed=1.45+1.32*Math.sin(phase*3)
+    chip.position.set((i%2?1:-1)*(6.3-speed*age)+.3*Math.sin(phase+t),
+     Math.max(.04,1.3+age*(7.8+Math.cos(phase))-4.35*age*age),Math.sin(phase)*5+age-2)
+    chip.rotation.set(phase+age*8,age*4+phase*2,phase+age*5)
+    chip.updateMatrix();sheets.setMatrixAt(i,chip.matrix)
+   }
+   sheets.instanceMatrix.needsUpdate=true
+  },
+  dispose(){scene.remove(sheets);sheets.dispose();sheets.geometry.dispose();sheets.material.dispose()}
  }
 }
