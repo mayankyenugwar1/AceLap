@@ -6,9 +6,13 @@ A browser racing game with 12 cars, AI opponents and a garage for paint, liverie
 
 **0.1.0-alpha** · [Private repository](https://github.com/mayankyenugwar1/AceLap) · [Local game](http://localhost:5175/)
 
-This alpha runs locally. The repository is ready for manual import into Netlify once the source is pushed.
+[Play on Netlify](https://acelap.netlify.app/) · Access requires an authorized account while the site is private.
 
 ## From the game
+
+| Garage · Bugatti Divo | Marina Link · Heavy rain |
+| --- | --- |
+| ![Bugatti Divo on the workshop turntable with paint and performance controls](garage-divo.jpg) | ![Cockpit view with the wiper sweeping across the windshield on Marina Link](MarinaRain-drive.jpg) |
 
 | Alpine Rush | Desert Velocity |
 | --- | --- |
@@ -17,6 +21,12 @@ This alpha runs locally. The repository is ready for manual import into Netlify 
 ![A test grid on the Alpine lake crossing](BridgeOpt-grid.jpg)
 
 Local gameplay captures. The bridge capture uses a test start near the gallery.
+
+### Track previews
+
+| Neon District · Night | Marina Link · Sunset |
+| --- | --- |
+| ![Night Series gantry and illuminated storefronts in Neon District](assets/textures/venue0.jpg) | ![Palm-lined waterfront and Ferris wheel at Marina Link](assets/textures/venue4.jpg) |
 
 ## Racing
 
