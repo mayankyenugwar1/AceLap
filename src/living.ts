@@ -27,10 +27,13 @@ void main(){
  col+=vec3(1.,.52,.21)*pow(max(0.,s),12.)*(.14+gold*.69);
  col+=vec3(1.,.87,.58)*(smoothstep(.99977,.9999,s)*3.+.5*pow(max(s,0.),360.));
  col+=vec3(.6,.76,1.)*(smoothstep(.99983,.99992,-s)+.11*pow(max(-s,0.),65.));
+ if(h>0.){
  vec2 p=d.xz/(h+.06)*1.7+vec2(time*.017,0.);
- float f=.51*noise(p)+.265*noise(2.3*p)+.14*noise(5.7*p)+.085*noise(13.3*p);
+ float detail=smoothstep(.03,.19,h);
+ float f=.51*noise(p)+.265*noise(2.3*p)+.14*noise(5.7*p)+.085*mix(.5,noise(13.3*p),detail);
  float cloud=smoothstep(.51-.45*cover,.72-.41*cover,f)*smoothstep(0.,.18,h);
- col=mix(col,mix(vec3(.025,.04,.08),vec3(.71,.74,.78),day)*(.34+1.13*f+.07*noise(26.*p)),cloud);
+ col=mix(col,mix(vec3(.025,.04,.08),vec3(.71,.74,.78),day)*(.34+1.13*f+.07*mix(.5,noise(26.*p),detail)),cloud);
+ }
  gl_FragColor=vec4(col+flash,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -42,11 +45,13 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
  const fog=scene.fog as T.FogExp2
  const u={sunDir:{value:new V()},horizon:{value:fog.color},day:{value:1},cover:{value:0},time:{value:0},gold:{value:0},flash:{value:0}}
  ;(dome.material as T.MeshBasicMaterial).map?.dispose();dome.material.dispose()
+ // Use only the current pass rotation. Draw at far depth after opaque terrain.
+ dome.onBeforeRender=()=>{};dome.frustumCulled=false;dome.renderOrder=10000
  dome.material=new T.ShaderMaterial({uniforms:u,side:T.BackSide,depthWrite:false,
- vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:skyCode})
+ vertexShader:'varying vec3 ray; void main(){ray=position;vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=clip.xyww;}',fragmentShader:skyCode})
  const road=scene.getObjectByName('asphalt') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
  const rough=road.material.roughness
- const reflector=scene.getObjectByName('puddles')
+ const reflector=scene.userData.puddles=scene.getObjectByName('puddles')
  const lights:T.MeshBasicMaterial[]=[],signals:T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>[]=[],ads:T.MeshBasicMaterial[]=[]
  const wind={value:0},heat={value:0}
  const chunks:T.InstancedMesh[]=[]
@@ -59,7 +64,7 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
  }
  scene.traverse(o=>{
   if(!(o instanceof T.Mesh))return
-  if(o instanceof T.InstancedMesh&&o.count>30){
+  if(o instanceof T.InstancedMesh&&!o.userData.roadside&&o.frustumCulled&&o.count>30){
    o.computeBoundingSphere()
    if(o.boundingSphere&&o.boundingSphere.radius<205)chunks.push(o)
   }
@@ -113,9 +118,21 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
  road.material.customProgramCacheKey=()=>'road-film-'+site+'-'+path.length
  const count=[180,390,780,1300][opt.WeatherQuality]*(opt.Particles===0?0:opt.Particles===1?.6:1)
  const coords=new Float32Array(count*6),geometry=new T.BufferGeometry()
- const attr=new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage)
- geometry.setAttribute('position',attr)
+ // Immutable seed pairs keep precipitation off the frame upload path.
+ for(let i=0;i<count;i++){
+  const j=i*6
+  coords[j]=coords[j+3]=(i*7.741)%34
+  coords[j+1]=coords[j+4]=(i*6.217)%15
+  coords[j+2]=coords[j+5]=(i*9.313)%34-17
+ }
+ geometry.setAttribute('position',new T.BufferAttribute(coords,3))
+ const fall={value:new T.Vector4()}
  const drops=new T.LineSegments(geometry,new T.LineBasicMaterial({transparent:true,depthWrite:false}))
+ drops.material.onBeforeCompile=shader=>{
+  shader.uniforms.fall=fall
+  shader.vertexShader='uniform vec4 fall;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   'vec3 transformed=vec3(mod(position.x+fall.x,34.)-17.,13.-mod(position.y+fall.y,15.),position.z); transformed.xy+=fall.zw*float(gl_VertexID%2);')
+ }
  drops.frustumCulled=false;scene.add(drops)
  const glass=document.createElement('canvas');glass.width=640;glass.height=360
  glass.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;display:none'
@@ -171,6 +188,7 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
  const warm=new T.Color(0xfff6e5)
  const start=[21,17,7,18,15,12,19,16,10][site]
  const forecast=new Forecast(site,opt.WeatherMode??0,opt.FixedWeather??0)
+ let lastPole=NaN,lastPool=NaN
  let time=0,flash=0,inside=0,wiper=0,glassAge=1
  const beadsOnPaint={value:0}
  player?.traverse(o=>{
@@ -235,11 +253,12 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
   }
   const dusk=Math.max(1-day,inside,cover*.46)
   const pole=Math.round(distance/20)*20
-  local.position.copy(path.pos(pole,8.5));local.position.y+=7
-  pool.position.copy(path.pos(pole+10,-8.5));pool.position.y+=7
+  const opposite=pole+(distance<pole?-10:10)
+  if(lastPole!==pole){local.position.copy(path.pos(pole,8.5)).y+=7;lastPole=pole}
+  if(lastPool!==opposite){pool.position.copy(path.pos(opposite,-8.5)).y+=7;lastPool=opposite}
   local.intensity=dusk*(24+opt.Lighting*11)*Math.cos((distance-pole)*Math.PI/20)**2
   pool.intensity=dusk*42*Math.sin((distance-pole)*Math.PI/20)**2
-  if(distance<pole)pool.position.copy(path.pos(pole-10,-8.5)).y+=7
+
   const range=Math.min((cockpit&&rain>.3?1.83:2.55)/fog.density,240+opt.Graphics*125,([160,290,500,750][opt.DrawDistance]??500))
   for(const chunk of chunks){
    const bound=chunk.boundingSphere!
@@ -268,26 +287,23 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
   if(n){
    drops.material.color.set(dust>.4?0xffb36b:0xe4f5ff)
    drops.material.opacity=snow>.3?.84:dust>.3?.26:.38
-   for(let i=0;i<n;i++){
-    const x=((i*7.741+time*(dust>.4?14:2))%34)-17,y=13-((i*6.217+time*(snow>.4?2:dust>.4?.3:22))%15),z=((i*9.313)%34)-17
-    const j=i*6
-    coords[j]=x;coords[j+1]=y;coords[j+2]=coords[j+5]=z
-    coords[j+3]=x+(dust>.4?.87:.065);coords[j+4]=y-(snow+dust>.4?.1:.8)
-   }
-   geometry.setDrawRange(0,n*2);attr.clearUpdateRanges();attr.addUpdateRange(0,n*6);attr.needsUpdate=true
+   fall.value.set(time*(dust>.4?14:2)%34,time*(snow>.4?2:dust>.4?.3:22)%15,dust>.4?.87:.065,snow+dust>.4?-.1:-.8)
+   geometry.setDrawRange(0,n*2)
   }
   glass.style.display=cockpit&&falling>.05?'block':'none'
   glassAge+=dt
   if(glass.style.display==='block'&&glassAge>=1/30){
-   const delta=Math.min(.1,glassAge);glassAge=0
+   const delta=Math.min(.1,glassAge-glassAge%(1/30));glassAge%=1/30
    ctx.clearRect(0,0,960,540)
    ctx.save();ctx.beginPath();ctx.rect(0,66,960,402);ctx.clip()
    const sweep=.16+1.29*(.5-.5*Math.cos(wiper))
    ctx.strokeStyle='rgba(224,244,255,.62)';ctx.lineWidth=1.4;ctx.beginPath()
+   const cos=Math.cos(sweep),sin=Math.sin(sweep)
    for(const b of beads){
     b.y=(b.y+delta*(14+b.r*speed*.32))%540
     const dx=b.x-(b.x<510?170:525),dy=533-b.y
-    if(Math.abs(Math.atan2(dy,dx)-sweep)<.13&&Math.hypot(dx,dy)<410){b.y=55+Math.random()*120;b.x=Math.random()*960;continue}
+    if(dx*dx+dy*dy<168100&&Math.abs(dy*cos-dx*sin)<.13074*(dx*cos+dy*sin)){b.y=55+Math.random()*120;b.x=Math.random()*960;continue}
+    if(b.y<59||b.y>475)continue
     const radius=b.r*(.45+.62*falling);ctx.moveTo(b.x+radius,b.y);ctx.arc(b.x,b.y,radius,0,2.8)
    }
    ctx.stroke()

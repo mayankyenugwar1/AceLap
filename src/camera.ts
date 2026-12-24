@@ -3,7 +3,8 @@ import * as T from 'three'
 import {angle,type Driver} from './race'
 import type {circuit} from './world'
 const V=T.Vector3
-let heading=0,arm=7,height=2.7,time=0,loadShift=0
+const normal=new V()
+let grade=0,heading=0,arm=7,height=2.7,time=0,loadShift=0
 const forward=new V(),side=new V(),dest=new V(),focus=new V(),aim=new V()
 const previous=new V(),motion=new V(),error=new V(),term=new V()
 function spring(position:T.Vector3,target:T.Vector3,dt:number){
@@ -13,15 +14,17 @@ function spring(position:T.Vector3,target:T.Vector3,dt:number){
  position.copy(target).addScaledVector(error,k).addScaledVector(term,k*dt)
  motion.addScaledVector(term,-w*dt).multiplyScalar(k)
 }
-export function follow(camera:T.PerspectiveCamera,p:Driver,path:ReturnType<typeof circuit>,origin:T.Vector3,mode:number,dt:number,clock:number,shake:number,snap:boolean,distance=100,baseFov=51){
+export function follow(camera:T.PerspectiveCamera,p:Driver,path:ReturnType<typeof circuit>,origin:T.Vector3,mode:number,dt:number,clock:number,shake:number,snap:boolean,distance=100,baseFov=51,visualHeading=p.heading){
  const intro=mode===0&&clock< -2.5,inside=!intro&&(mode===2||mode===3||mode===5)
  const speed=p.speed
  const slide=inside||intro?0:p.driftFX
- time+=dt; const wanted=p.heading+(p.v>3?T.MathUtils.clamp(p.slip,-.55,.55)*(.45+.36*slide):0)+p.omega*.036
- heading=inside?p.heading:snap?wanted:heading+angle(wanted-heading)*(1-Math.exp(-tune.cameraYaw*dt))
+ time+=dt; const wanted=visualHeading+(p.v>3?T.MathUtils.clamp(p.slip,-.55,.55)*(.45+.36*slide):0)+p.omega*.036
+ heading=inside?visualHeading:snap?wanted:heading+angle(wanted-heading)*(1-Math.exp(-tune.cameraYaw*dt))
  forward.set(-Math.sin(heading),0,Math.cos(heading))
  side.set(-forward.z,0,forward.x)
- const grade=path.dir(p.d).y*Math.cos(heading-p.roadAngle)
+ const slope=path.dir(p.d).y*Math.cos(heading-p.roadAngle)
+ grade=snap?slope:grade+(slope-grade)*(1-Math.exp(-dt*(inside?17:10)))
+ camera.near=inside?.045:.19
  forward.y=grade
  const transfer=T.MathUtils.clamp(p.accel/22,-1,1)
  loadShift=snap?transfer:T.MathUtils.lerp(loadShift,transfer,1-Math.exp(-dt*7))
@@ -32,11 +35,11 @@ export function follow(camera:T.PerspectiveCamera,p:Driver,path:ReturnType<typeo
  height+=(desiredHeight-height)*(inside||snap?1:1-Math.exp(-dt*8))
  dest.copy(origin).addScaledVector(forward,-arm).addScaledVector(side,intro?Math.sin((clock+2.5)*1.68)*3.6:mode===3?-.32:0)
  if(!inside)dest.addScaledVector(side,shake*p.hitSide*p.impact*.22*Math.sin(37*p.impact))
- dest.y+=height+p.heave*(inside?.8:.4)+p.pitch*(inside?.28:.75)+shake*Math.sin(time*47)*(p.impact*.18+(p.boostFX*.011+speed*.00008+p.driftFX*.018))
+ dest.y+=height+p.heave*(inside?.8:.4)+p.pitch*(inside?.28:.75)+shake*Math.sin(time*29)*(p.impact*.18+(p.boostFX*.005+speed*.000035+p.driftFX*.008))
  if(!inside){
  const test=path.pos(p.d-arm*Math.cos(heading-p.roadAngle))
- const t=path.dir(p.d-arm*Math.cos(heading-p.roadAngle)),n=new V(-t.z,0,t.x).normalize()
- const offset=dest.clone().sub(test).dot(n)
+ const t=path.dir(p.d-arm*Math.cos(heading-p.roadAngle)),n=normal.set(-t.z,0,t.x).normalize()
+ const offset=error.copy(dest).sub(test).dot(n)
  // Above the barrier, keep a full boom by pivoting along the road.
  const excess=offset-T.MathUtils.clamp(offset,-9.6,9.6)
  if(excess){dest.addScaledVector(n,-excess);const reach=Math.sqrt(Math.max(0,arm*arm-(p.x-offset+excess)**2));dest.addScaledVector(t,arm*Math.cos(heading-p.roadAngle)-reach*(Math.cos(heading-p.roadAngle)<-.35?-1:1));dest.y+=Math.min(1,Math.abs(excess)*.25)}

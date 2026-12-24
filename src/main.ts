@@ -74,6 +74,7 @@ function resize(){
 }
 window.onresize=resize;resize()
 function clear(){
+ camera.near=.045
  renderer.toneMappingExposure=1.02;renderer.shadowMap.autoUpdate=true;climate?.dispose();climate=undefined
  scene.traverse(o=>{o.userData.release?.();if(o instanceof T.Mesh||o instanceof T.Points||o instanceof T.LineSegments){if(!o.userData.shared)o.geometry.dispose();if(!o.material.normalMap?.userData.shared)o.material.normalMap?.dispose();if(!o.material.map?.isRenderTargetTexture&&!o.material.map?.userData.shared)o.material.map?.dispose();if(!o.material.roughnessMap?.userData.shared)o.material.roughnessMap?.dispose();o.material.dispose();if(o instanceof T.InstancedMesh)o.dispose()}if(o instanceof T.DirectionalLight)o.shadow.dispose()})
  scene=new T.Scene();scene.environment=texture;scene.environmentIntensity=.64
@@ -335,7 +336,11 @@ function leader(){
 }
 function settings(){
  const lists:Record<string,string[]>={...climateLists,FPSLimit:['Unlimited','30','45','60','90','120'],Camera:['V','B','X'],Drive:['WASD','IJKL'],Boost:['Shift','E'],Drift:['Space','Q'],Minimal:['Off','On'],Damage:['Off','On'],Vibration:['Off','On'],Handling:['Arcade','Sport','Simulation-inspired'],Assist:['Off','On'],Graphics:['Low','Medium','High','Ultra'],Difficulty:['Easy','Normal','Hard'],Particles:['Off','Low','High'],Shadows:['Off','Low','High'],Sound:['Off','On'],Shake:['Off','On']}
- panel('Settings','<article>'+Object.keys(opt).map(k=>'<label>'+(k==='WeatherMode'?'Weather mode':k==='FixedWeather'?'Fixed weather':k==='DriftAssist'?'Drift assist':k==='ShakeStrength'?'Shake strength':k)+(lists[k]?'<select>'+lists[k].map((v,i)=>'<option '+(opt[k]===i?'selected':'')+' value="'+i+'">'+v+'</option>').join('')+'</select>':'<input type=range min="'+(k==='FOV'?46:k==='Distance'?90:k==='Sensitivity'?50:0)+'" max="'+(k==='FOV'?74:k==='Distance'?135:k==='Sensitivity'?150:100)+'" value="'+opt[k]+'">')+'</label>').join('')+'</article>')
+ const cores=navigator.hardwareConcurrency||4
+ const memory=(navigator as Navigator & {deviceMemory?:number}).deviceMemory??8
+ const pixels=innerWidth*innerHeight*devicePixelRatio**2
+ const suggested=memory<=2||cores<=2?0:cores<=6||memory<=4||pixels>4200000?1:cores>=16&&pixels<2100000?3:2
+ panel('Settings','<article>'+Object.keys(opt).map(k=>'<label>'+(k==='Graphics'?'Graphics (suggested '+lists.Graphics[suggested]+')':k==='WeatherMode'?'Weather mode':k==='FixedWeather'?'Fixed weather':k==='DriftAssist'?'Drift assist':k==='ShakeStrength'?'Shake strength':k)+(lists[k]?'<select>'+lists[k].map((v,i)=>'<option '+(opt[k]===i?'selected':'')+' value="'+i+'">'+v+'</option>').join('')+'</select>':'<input type=range min="'+(k==='FOV'?46:k==='Distance'?90:k==='Sensitivity'?50:0)+'" max="'+(k==='FOV'?74:k==='Distance'?135:k==='Sensitivity'?150:100)+'" value="'+opt[k]+'">')+'</label>').join('')+'</article>')
  main.querySelectorAll<HTMLInputElement>('select,input').forEach((e,i)=>e.oninput=()=>{const key=Object.keys(opt)[i];opt[key]=+e.value
  if(key==='FixedWeather'){opt.WeatherMode=1;main.querySelectorAll<HTMLInputElement>('select,input')[Object.keys(opt).indexOf('WeatherMode')].value='1'}
  if(key==='Graphics'){
@@ -421,7 +426,7 @@ function launch(){
  delete el("#grid").dataset.step;tape=new Highlights();settled=false;prepareFinish();snap=true;clock=-4;accum=steer=gear=0;resume()
  }))
 }
-function resume(){screen='run';main.hidden=true;hud.hidden=false;keys.clear()}
+function resume(){sampleCount=pressure=headroom=0;cooldown=.55;average=.016;screen='run';main.hidden=true;hud.hidden=false;keys.clear()}
 function pause(){climate?.hideGlass();panel('Paused');button('Resume',resume,true);
  if(mode===2&&expanded&&!trial)button(linkRegion?'Stay on this circuit':'Next lap / '+tracks[(data.track+1)%tracks.length],()=>{linkRegion=!linkRegion;resume()})
  button('Photo mode',photo);button('Navigation',navigation);button('Restart',launch);button('Main menu',menu)}
@@ -770,6 +775,22 @@ function down(...codes:string[]){
  return Number(codes.some(k=>keys.has(bindings[k]||k)))
 }
 let padView=false
+const samples=new Float32Array(180)
+let sampleCount=0,pressure=0,headroom=0,cooldown=0
+function adapt(dt:number,cap:number){
+ const target=1/Math.min(cap||60,60)
+ if(cooldown>0){cooldown-=dt;return}
+ const ratio=renderer.getPixelRatio(),limit=targetRatio(),floor=Math.min(.65,limit)
+ pressure=average>target*1.15?pressure+dt:Math.max(0,pressure-2*dt)
+ headroom=average<target*1.025?headroom+dt:0
+ let next=ratio
+ if(pressure>.85)next=Math.max(floor,ratio-(average>target*1.65?.15:.075))
+ else if(headroom>5)next=Math.min(limit,ratio+.05)
+ if(Math.abs(next-ratio)>.001){
+  renderer.setPixelRatio(next)
+  pressure=headroom=0;cooldown=1
+ }
+}
 let nowHud=1,showDebug=false,average=.016
 const debug=document.createElement('pre');hud.append(debug)
 debug.style.cssText='position:absolute;left:2%;top:24%;background:#041024e8;color:#9ff;padding:12px;font:12px monospace;pointer-events:none'
@@ -779,7 +800,8 @@ function covered(d:number){
  return path.site===0&&phase>180&&phase<274||path.expanded&&path.site!==4&&path.site!==5&&phase/path.length>.275&&phase/path.length<.34
 }
 function drive(dt:number,elapsedFrame:number){
- nowHud+=dt;average+=(elapsedFrame-average)*.08
+ nowHud+=dt;average+=(dt-average)*(1-Math.exp(-dt*5))
+ if(elapsedFrame>0)samples[sampleCount++%samples.length]=elapsedFrame
  const pad=navigator.getGamepads?.()[0]
  if(pad?.buttons[3]?.pressed&&!padView)press('KeyC');padView=!!pad?.buttons[3]?.pressed
  const p=race.cars[0],old=Math.ceil(clock)
@@ -815,9 +837,8 @@ function drive(dt:number,elapsedFrame:number){
  const next=p.gear;if(gear!==next)gear=next
  for(const c of race.cars){
  const car=cars[c.id],root=car.root
- const grade=path.dir(c.d).y
  const mix=snap||c.finish?1:clamp(accum*120,0,1)
- const visualD=c.prevD+(c.d-c.prevD)*mix
+ const visualD=c.prevD+(c.d-c.prevD)*mix,grade=path.dir(visualD).y
  const heading=c.prevHeading+Math.atan2(Math.sin(c.heading-c.prevHeading),Math.cos(c.heading-c.prevHeading))*mix
  root.position.set(c.prevX+(c.X-c.prevX)*mix,path.pos(visualD,c.x).y+.014,c.prevZ+(c.Z-c.prevZ)*mix)
  root.rotation.set(-Math.asin(grade)*Math.cos(c.yaw),-heading,0,'YXZ')
@@ -875,14 +896,14 @@ function drive(dt:number,elapsedFrame:number){
  rubber(player.root,!!opt.Particles&&p.off<.2&&state.wet<.67&&(p.squeal>.09||p.scrub>.55)&&!snap)
  if(cam===3){
   cars[0].dashboard(p.v<0?-p.speed:p.speed,p.rpm,redlines[p.model],p.gear,-p.delta,p.tank/p.stats[4])
-  if(snap||frame%(average>.03?20:state.wet>.1?12:[8,5,3,2][opt.Graphics])===0){
-   const puddles=scene.getObjectByName('puddles'),shown=puddles?.visible
+  if(snap||(frame+1)%(average>.03?20:state.wet>.1?12:[8,5,3,2][opt.Graphics])===0){
+   const puddles=scene.userData.puddles,shown=puddles?.visible
    if(puddles)puddles.visible=false
    try{mirrors(renderer,scene,cars[0].root)}finally{if(puddles)puddles.visible=!!shown}
   }
  }
  el('#speed').style.visibility=cam===3&&opt.Minimal?'hidden':''
- follow(camera,p,path,origin,cam,dt,clock,opt.Shake*opt.ShakeStrength/100,snap,opt.Distance,opt.FOV);snap=false
+ follow(camera,p,path,origin,cam,dt,clock,opt.Shake*opt.ShakeStrength/100,snap,opt.Distance,opt.FOV,-player.root.rotation.y);snap=false
  hud.classList.toggle('boost',p.boostFX>.12)
  const meter=el<HTMLProgressElement>('#speed progress')
  if(meter){meter.max=p.stats[4];meter.value=p.tank}
@@ -918,7 +939,10 @@ function drive(dt:number,elapsedFrame:number){
  climatePanel.textContent=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')+'   '+[state.night>.5?'☾':'☀','⛅','☁','☂','☂','☂','ϟ','≋','≈','❄'][kind]+' '+conditions[kind]+'   '+state.temperature+'°C'
  if(showDebug){
  const n=(x:number)=>x.toFixed(2)
+ const sorted=samples.slice(0,Math.min(samples.length,sampleCount)).sort()
+ const worst=sorted[Math.max(0,Math.ceil(sorted.length*.99)-1)]||average
  debug.textContent=[
+ 'P99 '+n(worst*1000)+' ms   Scale '+n(renderer.getPixelRatio())+'   Textures '+renderer.info.memory.textures,
  'FPS '+Math.round(1/average)+'   '+n(average*1000)+' ms   Physics 120 Hz',
  'Speed '+n(p.speed*3.6)+' km/h   Local m/s '+n(p.v)+' / '+n(p.side),
  'Input '+n(p.input)+'   Steer '+n(p.delta*57.3)+' deg',
@@ -981,11 +1005,7 @@ function tick(now:number){
  const laps=race.cars[0].laps
  drive(dt,elapsedFrame)
  if(linkRegion&&race.cars[0].laps>laps){data.track=(data.track+1)%tracks.length;launch()}
- if(frame%(race.cars[0].driftFX>.05?12:80)===0&&opt.Graphics>0){
- const ratio=renderer.getPixelRatio(),limit=targetRatio()
- if((!cap||cap>=60)&&average>.019&&ratio>.65)renderer.setPixelRatio(Math.max(.65,ratio-.1))
- else if(frame%80===0&&average<.017&&ratio<limit)renderer.setPixelRatio(Math.min(limit,ratio+.05))
- }
+ adapt(dt,cap)
  }
  else if(['cinema','classification','replay'].includes(screen))finishTick(dt)
  else if(screen==='photo'){

@@ -33,14 +33,18 @@ export function roadside(scene:T.Scene,quality:number){
  function place(key:string,p:T.Vector3,x:number,y:number,z:number,yaw:number,color:number){
   if(!assets.has(key+'Near'))return false
   dummy.position.copy(p);dummy.scale.set(x,y,z);dummy.rotation.y=yaw;dummy.updateMatrix()
-  const list=groups.get(key)??[]
+  // Spatial buckets let each mirror, shadow and main pass cull independently.
+  const size=key==='Fir'||key==='Scrub'?56:132
+  const cell=key+','+Math.floor(p.x/size)+','+Math.floor(p.z/size)
+  const list=groups.get(cell)??[]
   list.push({matrix:dummy.matrix.clone(),p:p.clone(),c:new T.Color(color).multiplyScalar(/^(Crag|Spire|Bluff|Butte)/.test(key)?2.7:1)})
-  groups.set(key,list)
+  groups.set(cell,list)
   return true
  }
  function finish(){
   const tasks:((pos:T.Vector3)=>void)[]=[]
-  for(const [key,list] of groups){
+  for(const [cell,list] of groups){
+   const key=cell.split(',')[0]
    const plant=['Fir','Scrub','Palm'].includes(key)
    const near=([32,46,68,100][quality]??70)*(plant?1:1.6)
    const far=key==='Scrub'?112:plant?250:430
@@ -53,14 +57,23 @@ export function roadside(scene:T.Scene,quality:number){
     if(key==='Fir'&&s==='Near'&&quality>=2)mesh.castShadow=true
     mesh.userData.shared=true
     mesh.name=plant?'trees':key
-    // Distances are evaluated per placement. Avoid caching the first frame’s bounds.
-    mesh.frustumCulled=false
+    // Retain a conservative bound for every possible subset of this LOD.
+    list.forEach((item,i)=>mesh.setMatrixAt(i,item.matrix))
+    mesh.computeBoundingSphere()
+    mesh.boundingSphere!.radius+=1
+    mesh.userData.roadside=true
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.count=0;scene.add(mesh)
     return mesh
    })
+   const bound=pair[0].boundingSphere!
    tasks.push(pos=>{
     const distance=scene.userData.conserve?near*.67:near
     const maxDistance=scene.userData.conserve&&plant?far*.78:far
+    if(bound.center.distanceToSquared(pos)>(maxDistance+bound.radius+30)**2){
+     for(const mesh of pair)mesh.visible=false
+     return
+    }
     pair[0].count=pair[1].count=0
     for(const item of list){
      const d=item.p.distanceToSquared(pos)

@@ -15,6 +15,8 @@ export function mirrors(r:T.WebGLRenderer,scene:T.Scene,car:T.Group){
 import {detail,normal,pigment,art} from './materials.ts'
 let leather:T.Texture,emblem:T.Texture
 export function trim(g:T.Group,id:number,seat:number,fabric=0){
+ // Write cockpit depth before shading scenery hidden behind the dash.
+ g.renderOrder=-20
  if(!leather){
   leather=normal('hide',4,2)
   leather.wrapS=leather.wrapT=T.RepeatWrapping;leather.repeat.set(4,2);leather.anisotropy=4;leather.userData.shared=true
@@ -188,9 +190,13 @@ export function trim(g:T.Group,id:number,seat:number,fabric=0){
   }
  }
  const color='#'+accent.toString(16).padStart(6,'0')
+ let lastDraw=-Infinity,lastGear=-1,lastSpeed=-1,lastRpm=-1,lastTank=-1
  const hands=cockpitArms(g,wheel,rim)
  return (v:number,rpm:number,limit:number,gear:number,turn:number,tank:number)=>{
   wheel.rotation.z=turn*3;hands()
+  const now=performance.now(),speed=Math.round(Math.abs(v)*3.6),rev=Math.round(rpm),fuel=Math.round(tank*100)
+  if(gear===lastGear&&(now-lastDraw<32||speed===lastSpeed&&rev===lastRpm&&fuel===lastTank))return
+  lastDraw=now;lastSpeed=speed;lastRpm=rev;lastTank=fuel;lastGear=gear
   const gradient=ctx.createLinearGradient(0,0,0,288)
   gradient.addColorStop(0,'#243748');gradient.addColorStop(.54,'#080d16');gradient.addColorStop(1,'#111a22')
   ctx.fillStyle=gradient;ctx.fillRect(0,0,768,288)
