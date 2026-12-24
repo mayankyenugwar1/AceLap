@@ -8,6 +8,8 @@ export function tireCloud(scene:T.Scene){
  const age=new T.BufferAttribute(new Float32Array(count).fill(2),1).setUsage(T.DynamicDrawUsage)
  const strength=new T.BufferAttribute(new Float32Array(count),1)
  g.setAttribute('position',pos);g.setAttribute('age',age);g.setAttribute('strength',strength)
+ const velocity=new Float32Array(count*3),decay=new Float32Array(count)
+ const last=[new V(),new V()]
  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{tint:{value:new T.Color()}},
  vertexShader:`attribute float age,strength;varying float alpha,seed;
  void main(){
@@ -16,7 +18,7 @@ export function tireCloud(scene:T.Scene){
  gl_Position=projectionMatrix*p;
  seed=float(gl_VertexID);
  alpha=strength*max(0.,1.-age)*max(0.,1.-age)*smoothstep(.5,2.5,-p.z);
- gl_PointSize=clamp((30.+age*149.)*projectionMatrix[1][1]/max(.2,-p.z),1.,118.);
+ gl_PointSize=clamp((86.+age*370.)*projectionMatrix[1][1]/max(.2,-p.z),1.,152.);
  }`,
  fragmentShader:`uniform vec3 tint;varying float alpha,seed;
  void main(){vec2 q=gl_PointCoord*2.-1.;
@@ -28,26 +30,40 @@ export function tireCloud(scene:T.Scene){
  let cursor=0,budget=0,alive=1
  return (dt:number,p:Driver,contacts:T.Vector3[],quality:number,water=0)=>{
  const dirt=['sand','gravel','grass'].includes(p.surface)
- const spray=water*Math.min(.55,p.speed*.007)
- const amount=quality&&p.speed>4?Math.max(p.squeal,p.scrub*.45,dirt?.4:spray,p.contact?.5:0):0
- if(!amount&&!alive){points.visible=false;return}
- m.uniforms.tint.value.set(spray>.08?0xc6dae5:surfaces[p.surface].tint)
+ const mist=dirt?0:Math.min(1,water*1.55)
+ const spray=mist*Math.min(.6,p.speed*.009)
+ const amount=quality&&p.speed>4?Math.max(p.driftFX*(1-.29*mist),p.scrub*.45,dirt?.4:spray):0
+ const emitting=points.visible&&alive>0
+ if(!amount&&!alive){points.visible=false;budget=0;return}
+ m.uniforms.tint.value.set(surfaces[p.surface].tint).lerp(sprayTint,mist)
  alive=0
  for(let i=0;i<count;i++){
  const a=age.getX(i)
  if(a>=1)continue
- alive++;age.setX(i,a+dt*(.86+.09*(i%5)))
- pos.setXYZ(i,pos.getX(i)+Math.sin(i)*dt*.53,pos.getY(i)+dt*(.59+i%4*.11),pos.getZ(i)+Math.cos(i)*dt*.38)
+ alive++;age.setX(i,a+dt*decay[i])
+ const k=3*i,drag=Math.exp(-2.6*dt),step=(1-drag)/2.6
+ pos.setXYZ(i,pos.getX(i)+velocity[k]*step+.24*dt,pos.getY(i)+velocity[k+1]*dt*(1-.65*a),pos.getZ(i)+velocity[k+2]*step)
+ velocity[k]*=drag;velocity[k+2]*=drag
  }
- budget+=dt*(quality===2?48:30)*Math.sqrt(amount)
+ const added=dt*(quality>=2?46:28)*Math.sqrt(amount)
+ budget=amount?budget+added:0
  while(budget>=1){budget--
- for(const v of contacts){
+ for(let j=0;j<contacts.length;j++){
+ const v=contacts[j],prev=last[j]
  const i=cursor++%count
- pos.setXYZ(i,v.x,v.y+.086,v.z);age.setX(i,0);strength.setX(i,.62*amount);alive++
+ const t=emitting&&v.distanceToSquared(prev)<64?budget/added:0,k=i*3
+ pos.setXYZ(i,v.x+(prev.x-v.x)*t,v.y+.055+(prev.y-v.y)*t,v.z+(prev.z-v.z)*t)
+ velocity[k]=p.vx*.087+Math.sin(i*7)*1.18
+ velocity[k+1]=.69+i%4*.11+mist*.96
+ velocity[k+2]=p.vz*.087+Math.cos(i*5)*1.18
+ decay[i]=.9+.063*(i%5)+mist*1.3
+ age.setX(i,0);strength.setX(i,.65*amount);alive++
  }}
+ for(let j=0;j<contacts.length;j++)last[j].copy(contacts[j])
  points.visible=true;pos.needsUpdate=age.needsUpdate=strength.needsUpdate=true
  }
 }
+const sprayTint=new T.Color(0xabc8db)
 
 // Sample the rendered frame only during boost. Keep the road centre and HUD sharp.
 export function optics(r:T.WebGLRenderer){

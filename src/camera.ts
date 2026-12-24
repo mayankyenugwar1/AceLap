@@ -16,7 +16,8 @@ function spring(position:T.Vector3,target:T.Vector3,dt:number){
 export function follow(camera:T.PerspectiveCamera,p:Driver,path:ReturnType<typeof circuit>,origin:T.Vector3,mode:number,dt:number,clock:number,shake:number,snap:boolean,distance=100,baseFov=51){
  const intro=mode===0&&clock< -2.5,inside=!intro&&(mode===2||mode===3||mode===5)
  const speed=p.speed
- time+=dt; const wanted=p.heading+(p.v>3?T.MathUtils.clamp(p.slip,-.55,.55)*(.45+.24*p.driftFX):0)+p.omega*.036
+ const slide=inside||intro?0:p.driftFX
+ time+=dt; const wanted=p.heading+(p.v>3?T.MathUtils.clamp(p.slip,-.55,.55)*(.45+.36*slide):0)+p.omega*.036
  heading=inside?p.heading:snap?wanted:heading+angle(wanted-heading)*(1-Math.exp(-tune.cameraYaw*dt))
  forward.set(-Math.sin(heading),0,Math.cos(heading))
  side.set(-forward.z,0,forward.x)
@@ -25,7 +26,8 @@ export function follow(camera:T.PerspectiveCamera,p:Driver,path:ReturnType<typeo
  const transfer=T.MathUtils.clamp(p.accel/22,-1,1)
  loadShift=snap?transfer:T.MathUtils.lerp(loadShift,transfer,1-Math.exp(-dt*7))
  const length=(intro?9:mode===5?-2.46:mode===1?5.38:mode===2?-1.52:mode===3?.12:mode===4?8:Math.max(5.53*distance/100,5.33*51/baseFov)+Math.min(.48,speed*.009)+.19*loadShift)+(inside||intro?0:p.boostFX*.48)
- arm=inside||snap?length:arm+(length-arm)*(1-Math.exp(-dt*6))
+ const reachTarget=length+.38*slide
+ arm=inside||snap?reachTarget:arm+(reachTarget-arm)*(1-Math.exp(-dt*6))
  const desiredHeight=intro?4.5:mode===5?.46:mode===1?1.79:mode===2?1.12:mode===3?1.19:mode===4?3.65:1.91+Math.min(.18,speed*.0024)
  height+=(desiredHeight-height)*(inside||snap?1:1-Math.exp(-dt*8))
  dest.copy(origin).addScaledVector(forward,-arm).addScaledVector(side,intro?Math.sin((clock+2.5)*1.68)*3.6:mode===3?-.32:0)
@@ -55,7 +57,7 @@ export function follow(camera:T.PerspectiveCamera,p:Driver,path:ReturnType<typeo
  focus.y+=inside?height-.26+.13*p.pitch:.49+.105*loadShift
  aim.lerp(focus,inside||snap?1:1-Math.exp(-18*dt));camera.lookAt(aim)
  if(inside)camera.rotateZ(p.roll*.42)
- camera.rotateZ(shake*p.driftFX*(.004*Math.sin(time*29)+.009*Math.sign(p.slip)))
+ camera.rotateZ(shake*slide*.012*Math.tanh(p.slip*6))
  const fov=(inside?72:mode===4?53:baseFov+Math.min(mode===0?7:14,speed*(mode===0?.112:.21)))+p.boostFX*(inside?4:7)
- camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-dt*5))
+ camera.fov+=(fov+2.6*slide-camera.fov)*(snap?1:1-Math.exp(-dt*5))
 }

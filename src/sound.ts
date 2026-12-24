@@ -252,9 +252,10 @@ export function audio(speed:number,opt:Record<string,number>,p:Driver,cars:Drive
  set(wind.f.frequency,[510,790,910,685,424,610,630,650,620][site],.3)
  level(road.g,on?surfaces[p.surface].volume*Math.min(.22,v*.003)*(1+Math.abs(p.curb)*(1.4+Math.sin(p.d*6))):0)
  level(wind.g,on?v*.002+(p.contact?.22:0)+(Math.abs(p.x)>7.5?.12:0):0)
- const slide=on?p.squeal*(surfaces[p.surface].grip<.8?.18:1):0,brake=on?p.scrub:0
+ const rubberGain=surfaces[p.surface].grip<.8?.14:p.surface==='concrete'?.81:1
+ const slide=on?p.squeal*rubberGain*(1-.74*p.water):0,brake=on?p.scrub*rubberGain*(1-.52*p.water):0
  const pitch=670+v*6+Math.abs(p.slip)*550+p.rearSlip*420+21*Math.sin(t*47)+12*Math.sin(t*73)
- set(rubber.f.frequency,pitch);set(resonance.f.frequency,pitch*1.57+42*Math.sin(t*29))
+ set(rubber.f.frequency,pitch*(1-.16*p.water));set(resonance.f.frequency,pitch*(1.57-.27*p.water)+42*Math.sin(t*29))
  set(scrub.f.frequency,360+v*5)
  level(scrub.g,brake*.48+slide*.19)
  set(brakeBand.f.frequency,1720+v*17+47*variation)

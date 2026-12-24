@@ -51,12 +51,12 @@ export class Driver {
  X=0;Z=0;vx=0;vz=0;heading=0;omega=0;roadAngle=0
  event=0;kind='';force=0;hx=0;hz=0;cool=0;pop=0;curb=0
  strike(kind:string,force:number,x:number,z:number){
+ this.cancelSlide()
  if(this.cool>0&&force<this.force*1.7)return
  this.cool=.19;this.kind=kind;this.force=force;this.hx=x;this.hz=z;this.event++
  if(force>2){
  this.hitSide=clamp((x-this.X)*Math.cos(this.heading)+(z-this.Z)*Math.sin(this.heading),-1,1)
  this.impact=Math.min(.32,.075+force*.017)
- this.chain=0;this.combo=1;this.sliding=false;this.duration=0
  this.rollRate+=clamp(((x-this.X)*Math.cos(this.heading)+(z-this.Z)*Math.sin(this.heading))*force*.043,-.83,.83)
  this.pitchRate+=clamp(((z-this.Z)*Math.cos(this.heading)-(x-this.X)*Math.sin(this.heading))*force*.02,-.58,.58)
  }
@@ -64,9 +64,15 @@ export class Driver {
  surface:Surface='dry';off=0;heave=0;pedal=0;duration=0;lastDrift=0;hitSide=0
  travel=new Float64Array(4);spring=new Float64Array(4);rate=new Float64Array(4)
  rearSlip=0;boostFX=0;driftFX=0
+ entry=0;chainPoints=0;water=0;lockout=0
+ cancelSlide(){
+  this.entry=this.chain=this.chainPoints=this.duration=this.loose=0
+  this.combo=1;this.sliding=false;this.lockout=.23
+ }
  get squeal(){
-  const loss=Math.max(Math.abs(this.slip)-.122,this.rearSlip-.145)
-  return clamp((this.speed-5)/11,0,1)*clamp(loss*5.7,0,1)
+  if(!this.sliding)return 0
+  const loss=.56*Math.abs(this.slip)+.44*this.rearSlip
+  return clamp((this.speed-6)/11,0,1)*clamp((loss-.065)*3.9,0,1)
  }
  get scrub(){return this.braking?clamp((-this.accel-5)/5,0,1)*clamp((this.speed-4)/13,0,1):0}
  x=0;d=0;v=0;safe=0;wheel=0;slip=0;roll=0;pitch=0
@@ -80,6 +86,7 @@ export class Driver {
 }
 export class Race {
  weatherGrip=1
+ wetness=0
  base:Surface='dry';edge:Surface='gravel';driftAssist=.7
  handling=0;assist=true;sensitivity=1
  cars:Driver[];time=0;length:number;mode:number;road:Road
@@ -100,6 +107,7 @@ export class Race {
  })
  }
  place(c:Driver,d:number,x:number){
+ c.cancelSlide();c.lockout=c.lastDrift=0
  const p=this.road.sample(d,x)
  c.X=p.x;c.Z=p.z;c.heading=c.roadAngle=p.heading;c.d=d;c.x=x
  c.travel.fill(0);c.spring.fill(0);c.rate.fill(0);c.surface=this.base;c.grip=1
@@ -193,8 +201,17 @@ export class Race {
  c.wheel+=(requested-c.wheel)*(1-Math.exp(-h*response))
  const range=(arcade?.60:.56)*Math.sqrt(handling)/(1+(arcade?.0041:profile===1?.0058:.0065)*v*v)
  c.delta=clamp(c.wheel*range*(c.id?1:this.sensitivity),-.67,.67)
- const drift=u.brake&&f>6
- c.loose+=((drift?clamp((f-6)/3,0,1)*Math.min(1,.5+.63*Math.abs(c.wheel)+Math.abs(c.slip)):0)-c.loose)*(1-Math.exp(-h*(drift?10:5+aid*4)))
+ c.lockout=Math.max(0,c.lockout-h)
+ c.water=Math.max(this.base==='wet'?1:0,this.wetness)
+ // Break rear traction on turn-in. Throttle can carry an established slide
+ // after the handbrake is released. Countersteering progressively hooks up.
+ const speedGate=clamp((f-6)/4,0,1)
+ const steer=Math.abs(c.wheel),counter=clamp(c.wheel*c.slip*5,0,1)
+ const drift=u.brake&&f>6&&!c.lockout
+ const carry=c.sliding&&!c.id?clamp(u.gas,0,1)*clamp(steer*2,0,1)*(.68+.12*c.water)*(1-counter):0
+ const demand=speedGate*(drift?Math.min(1,.29+.9*steer+Math.abs(c.slip))*(1-.32*counter):carry)
+ const responseRate=(demand>c.loose?11*car.response:(4+aid*3+counter*5)/car.release)*(1380/car.mass)**.32
+ c.loose+=(demand-c.loose)*(1-Math.exp(-h*responseRate))
  const stop=u.gas<0&&f>=0&&c.reverseWait<cfg.reverseDelay
  c.reverseWait=u.gas<0&&v<.15?c.reverseWait+h:0
  c.braking=u.brake||stop||u.gas*f<0
@@ -231,9 +248,10 @@ export class Race {
  const ref=Math.max(v,5)
  const frontSlip=c.delta*clamp(f/5,-1,1)-Math.atan2(l+c.omega*cfg.front,ref)
  const rearSlip=-Math.atan2(l-c.omega*cfg.rear,ref)
- const capF=limit*load,capR=limit*(1-load)*(1-.53*car.release*c.loose)
+ const breakaway=clamp(car.release*c.loose*(1+.09*c.water),0,1.18)
+ const capF=limit*load,capR=limit*(1-load)*(1-.53*breakaway)
  const front=capF*Math.tanh(cfg.stiffnessF*frontSlip/(cfg.mass*capF))
- const rear=capR*Math.tanh(cfg.stiffnessR*(1-.89*c.loose)*rearSlip/(cfg.mass*capR))
+ const rear=capR*Math.tanh(cfg.stiffnessR*(1-.89*Math.min(1,breakaway))*rearSlip/(cfg.mass*capR))
  const blend=clamp((f-4)/7,0,1),mix=blend*blend*(3-2*blend)
  const yawAccel=(cfg.front*front-cfg.rear*rear)*cfg.mass*car.response/cfg.inertia
  const slip=Math.atan2(l,ref)
@@ -248,7 +266,7 @@ export class Race {
  c.omega+=(yaw-c.omega)*help*(1-Math.exp(-h*22))
  if((assisted||aid>0&&c.loose>.01)&&f>6){
  // Limit excess spin and restore grip progressively as the handbrake comes off.
- const excess=clamp((Math.abs(slip)-.075-(.303-.107*aid)*c.loose)/.22,0,1)
+ const excess=clamp((Math.abs(slip)-.075-(.303-.107*aid)*breakaway)/.22,0,1)
  c.omega+=(slip*2.7-c.omega)*excess*(1-Math.exp(-h*(9+6*aid)))
  }
  const lateral=(front+rear)*mix+(1-mix)*clamp(-l*18,-limit,limit)
@@ -259,20 +277,26 @@ export class Race {
  c.heading=angle(c.heading+c.omega*h)
  c.X+=c.vx*h;c.Z+=c.vz*h;c.distance+=c.speed*h;c.v=forward
  const k=car.spring
- c.rollRate+=h*(190*k*k*(clamp(-force*.0024/k,-.063,.063)-c.roll)-23*k*c.rollRate)
+ c.rollRate+=h*(190*k*k*(clamp(-force*(.0024+.00065*c.driftFX)/k,-.066,.066)-c.roll)-23*k*c.rollRate)
  c.pitchRate+=h*(165*k*k*(clamp(drive*.0045/k,-.059,.042)-c.pitch)-22*k*c.pitchRate)
  c.roll+=c.rollRate*h;c.pitch+=c.pitchRate*h
  c.rearSlip=Math.abs(rearSlip);c.slip=slip
  const degrees=Math.abs(slip)*180/Math.PI
- c.sliding=degrees>(c.sliding?5:8)&&degrees<55&&f>7&&c.off<.15&&c.contact<=0&&c.impact<=0&&c.rearSlip>.075&&(c.loose>.05||c.sliding||degrees>14)
- c.driftFX+=(c.squeal-c.driftFX)*(1-Math.exp(-h*12))
+ const valid=f>7&&degrees<48&&c.off<.15&&!c.contact&&!c.impact&&!c.lockout&&Math.cos(c.yaw)>.12
+ const lost=valid&&degrees>(c.sliding?5:7.5)&&c.rearSlip>(c.sliding?.075:.115)&&Math.abs(l)>1.25
+ c.entry=lost&&(c.sliding||c.loose>.12||degrees>16&&Math.abs(c.omega)>.28)?c.entry+h:0
+ c.sliding=c.entry>=.05
+ c.driftFX+=(c.squeal-c.driftFX)*(1-Math.exp(-h*(c.sliding?14:8)))
  if(c.sliding){
- c.duration+=h;c.chain=.88
- c.combo=Math.min(4,c.combo+h*(.28+.012*Math.min(32,degrees)))
- c.drift+=h*v*Math.min(.61,Math.abs(slip))*c.combo*(2.65+Math.min(1,c.duration*.38))
+ c.duration+=h;c.chain=.32
+ const quality=clamp((degrees-5)/23,0,1)*clamp(c.rearSlip/.29,0,1)
+ c.combo=Math.min(4,c.combo+h*(.26+.51*quality))
+ const points=h*Math.min(Math.abs(l),v*.61)*c.combo*(2.3+quality+Math.min(.7,c.duration*.3))
+ c.chainPoints+=points;c.drift+=points
  }else{
  if(c.duration)c.lastDrift=c.duration
- c.duration=0;c.chain=Math.max(0,c.chain-h);if(!c.chain)c.combo=1
+ c.duration=0;c.chain=valid?Math.max(0,c.chain-h):0
+ if(!c.chain){c.combo=1;c.chainPoints=0}
  }
  }
  wall(c:Driver){
@@ -299,7 +323,7 @@ export class Race {
  c.omega+=clamp(-c.yaw*.84-c.omega,-.09,.09)
  }
  if(fresh&&speed>.65)c.strike('wall',speed,c.hx,c.hz)
- c.contact=.08
+ c.contact=.08;c.cancelSlide()
  }
  }
  collide(a:Driver,b:Driver){

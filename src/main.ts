@@ -348,6 +348,7 @@ function settings(){
  button('Reset progress',()=>{if(confirm('Erase all progress and settings?')){data=structuredClone(defaults);opt=data.options;cam=0;save();resize();menu()}})
  button('Back',menu)
 }
+const skidSegments=1536
 let smoke:ReturnType<typeof tireCloud>,marks:T.Mesh,trail=0
 const contacts=[new V(),new V()]
 let previousTracks:T.Vector3[]=[]
@@ -356,14 +357,14 @@ function rubber(root:T.Object3D,active:boolean){
  const offset=new V(.098,0,0).applyQuaternion(root.quaternion)
  const edges=contacts.flatMap(v=>[v.clone().sub(offset),v.clone().add(offset)])
  const distance=previousTracks.length?edges[0].distanceTo(previousTracks[0]):Infinity
- if(distance<.12)return
+ if(distance<.44)return
  if(distance<8){
  const attr=marks.geometry.attributes.position
  for(const k of [0,2]){
- const start=(trail++%320)*6
+ const start=(trail++%skidSegments)*6
  ;[previousTracks[k],edges[k],previousTracks[k+1],edges[k],edges[k+1],previousTracks[k+1]].forEach((v,i)=>attr.setXYZ(start+i,v.x,v.y,v.z))
  }
- attr.needsUpdate=true;marks.geometry.setDrawRange(0,Math.min(320,trail)*6)
+ attr.needsUpdate=true;marks.geometry.setDrawRange(0,Math.min(skidSegments,trail)*6)
  }
  previousTracks=edges
 }
@@ -414,7 +415,7 @@ function launch(){
  head=new T.SpotLight(0xbdffff,105,42,.52,.6);scene.add(head,head.target)
  smoke=tireCloud(scene)
  const tracksGeo=new T.BufferGeometry()
- tracksGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(320*18),3).setUsage(T.DynamicDrawUsage));tracksGeo.setDrawRange(0,0)
+ tracksGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(skidSegments*18),3).setUsage(T.DynamicDrawUsage));tracksGeo.setDrawRange(0,0)
  marks=new T.Mesh(tracksGeo,new T.MeshBasicMaterial({color:0x0b1019,side:T.DoubleSide,transparent:true,opacity:.48,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
  marks.frustumCulled=false;marks.renderOrder=2;scene.add(marks);trail=0;previousTracks=[]
  delete el("#grid").dataset.step;tape=new Highlights();settled=false;prepareFinish();snap=true;clock=-4;accum=steer=gear=0;resume()
@@ -784,13 +785,14 @@ function drive(dt:number,elapsedFrame:number){
  const p=race.cars[0],old=Math.ceil(clock)
  clock+=dt
  if(old!==Math.ceil(clock)&&clock<=1)tone(clock>0?950:440,.24)
- const target=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||(Math.abs(pad?.axes[0]||0)>.12?pad!.axes[0]:0)
+ const axis=pad?.axes[0]||0
+ const target=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||Math.sign(axis)*clamp((Math.abs(axis)-.09)/.91,0,1)
  steer=target
  const input={turn:steer,gas:down('KeyW','ArrowUp')-down('KeyS','ArrowDown')||((pad?.buttons[7]?.value||0)-(pad?.buttons[6]?.value||0)),brake:!!(down('Space')||pad?.buttons[0]?.pressed),nitro:!!(down('ShiftLeft','ShiftRight')||pad?.buttons[1]?.pressed)}
  if(clock>=0)accum+=Math.min(dt,clock)
  if(clock<0)p.rpm=960+(input.gas>0?3520+1300*Math.sin(clock*10):Math.max(0,1-Math.abs(clock+3.5)*2)*2080)
  const gate=p.gates,hit=p.event
- climate!.advance(dt);race.weatherGrip=climate!.forecast.grip
+ climate!.advance(dt);race.weatherGrip=climate!.forecast.grip;race.wetness=climate!.forecast.wet
  while(accum>=1/120&&!p.finish){race.step(1/120,input,opt.Difficulty);if(mode!==2)tape.sample(race);accum-=1/120}
  if(gate!==p.gates&&!p.finish){
  const tag=el('#notice')
@@ -870,7 +872,7 @@ function drive(dt:number,elapsedFrame:number){
  })
  debris(dt,p,origin.y,!!opt.Particles&&((hit!==p.event&&p.force>6)||(p.contact>0&&p.speed>14&&frame%3===0)),hit!==p.event)
  smoke(dt,p,contacts,opt.Particles,state.wet)
- rubber(player.root,!!opt.Particles&&p.off<.2&&(p.squeal>.09||p.scrub>.55)&&!snap)
+ rubber(player.root,!!opt.Particles&&p.off<.2&&state.wet<.67&&(p.squeal>.09||p.scrub>.55)&&!snap)
  if(cam===3){
   cars[0].dashboard(p.v<0?-p.speed:p.speed,p.rpm,redlines[p.model],p.gear,-p.delta,p.tank/p.stats[4])
   if(snap||frame%(average>.03?20:state.wet>.1?12:[8,5,3,2][opt.Graphics])===0){
@@ -896,8 +898,20 @@ function drive(dt:number,elapsedFrame:number){
  }
  }
  if(old!==Math.ceil(clock)&&clock<=1)countdown.animate([{opacity:0,scale:'1.42'},{opacity:1,scale:'1'}],{duration:195})
- countdown.innerText=clock< -3?'':clock<0?String(Math.ceil(-clock)):clock<.75?'GO!':(p.vx*path.dir(p.d).x+p.vz*path.dir(p.d).z)< -2?'WRONG WAY':p.sliding?p.duration.toFixed(1)+'s  '+'×'+p.combo.toFixed(1)+'　+'+Math.floor(p.drift):''
- if(nowHud>=.05||snap){nowHud=0;
+ const warning=clock< -3?'':clock<0?String(Math.ceil(-clock)):clock<.75?'GO!':(p.vx*path.dir(p.d).x+p.vz*path.dir(p.d).z)< -2?'WRONG WAY':''
+ const showing=!warning&&clock>=.75&&p.chain>0
+ const tier=showing?Math.floor(p.combo*2):0
+ if(countdown.dataset.tier!==String(tier)){
+  countdown.dataset.tier=String(tier)
+  countdown.style.fontSize=showing?'clamp(17px,2.45vw,36px)':''
+  countdown.style.color=showing?(tier>=4?'#ffe299':'#8dfaff'):''
+  if(showing)countdown.animate([{translate:'0 6px',opacity:.55},{translate:'0 -2px',opacity:1},{translate:'0 0'}],{duration:230})
+ }
+ countdown.style.opacity=showing?String(Math.min(1,p.chain*6)):''
+ const caption=showing?(tier>=3?'COMBO':'DRIFT')+'  +'+Math.floor(p.chainPoints)+'   ×'+p.combo.toFixed(1):warning
+ if(countdown.textContent!==caption)countdown.textContent=caption
+ if(nowHud>=.05||snap||showing&&countdown.dataset.points!==String(Math.floor(p.drift))){
+ countdown.dataset.points=String(Math.floor(p.drift));nowHud=0;
  drawMap()
  const minute=Math.floor(state.hour*60),kind=climate!.forecast.kind
  climatePanel.hidden=!!opt.Minimal
