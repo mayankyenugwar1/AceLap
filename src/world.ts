@@ -119,7 +119,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  batches.get(key)!.push(dummy.matrix.clone())
  }
  const ground=box(scene,site===4?0x307489:site===8?0x456958:site===5||site===7?0x668255:site===3?0x554c41:[0x080c21,0xc97438,0x315452][index],2600,1,2600,0,index===2?-24:site===4?-.62:-.53,0);if(site===4)ground.position.y=-6
- ground.receiveShadow=true;if(ground.material instanceof T.MeshStandardMaterial){ground.material.metalness=0;ground.material.roughness=.99}
+ ground.renderOrder=9000;ground.receiveShadow=true;if(ground.material instanceof T.MeshStandardMaterial){ground.material.metalness=0;ground.material.roughness=.99}
  const n=Math.ceil(length/2),step=length/n
  if(site===0)streetLighting(scene,pos,dir,n,step,quality)
  function ribbon(x:number,w:number,y:number,c:number){
@@ -946,7 +946,13 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  }
  if(type===1)m.name='lamps'
  if(type===7||type===16)m.name='trees'
- if(type===1||type===2||type===6||type>=8&&type<=16||type===20)m.layers.enable(1);if(type===19)m.material.side=T.DoubleSide; m.castShadow=(index===2&&type===7)||(site===3&&type===16);list.forEach((v,i)=>m.setMatrixAt(i,v));colors.get(key)?.forEach((c,i)=>m.setColorAt(i,new T.Color(c)));scene.add(m)
+ if(type===1||type===2||type===6||type>=8&&type<=16||type===20)m.layers.enable(1);if(type===19)m.material.side=T.DoubleSide; m.castShadow=(index===2&&type===7)||(site===3&&type===16)
+ // Reuse spatially batched structural meshes in the nearby shadow atlas.
+ if(quality>0&&(type===0||type===5||type===20||type===21)){
+  m.castShadow=list.some(v=>v.elements[5]>2.3)
+  m.receiveShadow=quality>=3
+ }
+ list.forEach((v,i)=>m.setMatrixAt(i,v));colors.get(key)?.forEach((c,i)=>m.setColorAt(i,new T.Color(c)));scene.add(m)
  })
  return sun
 }

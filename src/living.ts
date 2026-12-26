@@ -98,8 +98,8 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
    #include <roughnessmap_fragment>
    vec2 roadUv=vMapUv*.25;vec2 uvPool=roadUv*vec2(9.,13.);
    float basin=.5+.26*sin(uvPool.x+sin(uvPool.y))+.24*cos(uvPool.y*.81+sin(uvPool.x*2.));
-   float pool=smoothstep(basin,basin+.18,wetFilm*.86);
-   roughnessFactor=mix(roughnessFactor,.14,pool);
+   float pool=wetFilm*smoothstep(basin,basin+.18,wetFilm*.91);
+   roughnessFactor=mix(roughnessFactor,.19,pool);
    diffuseColor.rgb*=1.-.24*pool;
    float along=roadUv.y;
    float lane=abs(fract(roadUv.x*4.+.055*sin(along*.83)+.021*sin(along*2.1))-.5);
@@ -185,7 +185,14 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
   part(activity,0xced3db,0,.32,-2.4,3,.11,.56)
   activity.scale.setScalar(.67)
  }
- const warm=new T.Color(0xfff6e5)
+ const warm=new T.Color([0xfff5e5,0xffe1b5,0xfff6eb,0xffe8cc,0xfff9ef,0xfff8ed,0xfff5e7][site]??0xffedd9)
+ const bounce=new T.Color([0x625c62,0xa27049,0x536451,0x746258,0x516b7b,0x606953,0x656273][site]??0x78695e)
+ const lamp=[0xffd4be,0xffd29e,0xffe4be,0xffb770,0xffeedc,0xeaf3ff,0xe7eeff][site]??0xffe5c4
+ local.color.setHex(lamp);pool.color.setHex(lamp)
+ const axis=new V(),right=new V(),up=new V(),zenith=new V(0,1,0)
+ const stride=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x
+ const direct=[1.03,1.15,1.11,.95,1.08,1.04,1.02][site]??1
+ const flood=site===5?1.9:site===3?1.28:site===0?1.2:1
  const start=[21,17,7,18,15,12,19,16,10][site]
  const forecast=new Forecast(site,opt.WeatherMode??0,opt.FixedWeather??0)
  let lastPole=NaN,lastPool=NaN
@@ -222,7 +229,7 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
   time+=dt
   const hour=opt.Time?[0,6.3,9,14,17.8,23][opt.Time]:(start+time/20)%24
   const angle=(hour-6)*Math.PI/12
-  const dir=u.sunDir.value.set(.83*Math.cos(angle),Math.sin(angle),.55*Math.cos(angle)).normalize()
+  const dir=u.sunDir.value.set(.82*Math.cos(angle),.91*Math.sin(angle),.42+.12*Math.cos(angle)).normalize()
   const day=u.day.value=T.MathUtils.smoothstep(dir.y,-.17,.28)
   const gold=u.gold.value=1-T.MathUtils.smoothstep(Math.abs(dir.y),0,.36)
   const {rain,snow,dust,mist,wet,strike}=forecast
@@ -239,25 +246,39 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
   u.flash.value=flash;u.time.value+=dt*(1+cover*.25);wind.value+=dt*(1+dust)
   fog.color.copy(night).lerp(blue,day).lerp(amber,gold*.77).lerp(grey,cover*.66*day).lerp(amber,dust*.7)
   fog.density=([.006,.0044,.0031,.0026][opt.DrawDistance]??.0031)+(site===3?.002:0)+.002*(1-day)+mist*.014+dust*.011+snow*.008+rain*.004
-  hemi.color.set(0xdee7f2);hemi.intensity=.63+day*.94+flash
-  sun.position.copy(pos).addScaledVector(dir,dir.y<0?-68:68);sun.position.y=Math.max(pos.y+9,sun.position.y)
-  sun.color.set(0xaccaff).lerp(warm,day).lerp(amber,gold)
-  sun.intensity=(.32+day*2.06)*(1-cover*.62)*(1-inside*.85)+flash*3
-  scene.userData.animateWater?.(time,dir,day*(1-cover*.45),pos)
-  scene.environmentIntensity=(.39+.35*day)*(1-.53*inside)*(.72+opt.Reflections*.12)
-  water.value=wet;road.material.roughness=T.MathUtils.lerp(rough,.46,wet)
-  road.material.envMapIntensity=.42+wet*.82
+  const clear=1-.83*cover*cover
+  const solar=T.MathUtils.smoothstep(dir.y,-.075,.43)
+  const lunar=1-T.MathUtils.smoothstep(dir.y,-.34,-.04)
+  hemi.color.setHex(0x839dd4).lerp(blue,day).lerp(grey,cover*.35)
+  hemi.groundColor.copy(bounce)
+  hemi.intensity=(.48+day*(.59+.42*cover)+flash)*(1-.54*inside)
+  // Stabilize the light-space origin to whole shadow texels. Sun and moon
+  // exchange direction only at zero direct irradiance.
+  axis.copy(dir).multiplyScalar(dir.y<-.075?-1:1)
+  axis.y=Math.max(.17,axis.y);axis.normalize()
+  right.crossVectors(zenith,axis).normalize();up.crossVectors(axis,right)
+  const x=pos.dot(right),y=pos.dot(up)
+  sun.target.position.copy(pos).addScaledVector(right,Math.round(x/stride)*stride-x).addScaledVector(up,Math.round(y/stride)*stride-y)
+  sun.position.copy(sun.target.position).addScaledVector(axis,90)
+  sun.color.setHex(0x9bbcff).lerp(warm,day).lerp(amber,gold*day*.86)
+  sun.intensity=(.41*lunar+direct*(3.42*solar+.68*gold*solar))*clear*(1-.92*inside)+flash*2
+  sun.shadow.intensity=(.51+.33*day)*(1-.48*cover)
+  scene.userData.illuminate?.(day,gold,cover,inside)
+  scene.userData.animateWater?.(time,dir,day*(1-cover*.64),pos)
+  scene.environmentIntensity=(.57+.23*day)*(1-.57*inside)*(1-.29*cover)*(.78+opt.Reflections*.105)
+  water.value=wet;road.material.roughness=T.MathUtils.lerp(rough,.39,wet)
+  road.material.envMapIntensity=.4+wet*.69
   if(reflector){
    reflector.visible=wet>.02&&(!cockpit||opt.Reflections===3)
    reflector.userData.water.value=wet
   }
-  const dusk=Math.max(1-day,inside,cover*.46)
+  const dusk=Math.max(1-T.MathUtils.smoothstep(dir.y,-.14,.22),inside,cover*.46)
   const pole=Math.round(distance/20)*20
   const opposite=pole+(distance<pole?-10:10)
   if(lastPole!==pole){local.position.copy(path.pos(pole,8.5)).y+=7;lastPole=pole}
   if(lastPool!==opposite){pool.position.copy(path.pos(opposite,-8.5)).y+=7;lastPool=opposite}
-  local.intensity=dusk*(24+opt.Lighting*11)*Math.cos((distance-pole)*Math.PI/20)**2
-  pool.intensity=dusk*42*Math.sin((distance-pole)*Math.PI/20)**2
+  local.intensity=dusk*flood*(28+opt.Lighting*13)*Math.cos((distance-pole)*Math.PI/20)**2
+  pool.intensity=dusk*flood*49*Math.sin((distance-pole)*Math.PI/20)**2
 
   const range=Math.min((cockpit&&rain>.3?1.83:2.55)/fog.density,240+opt.Graphics*125,([160,290,500,750][opt.DrawDistance]??500))
   for(const chunk of chunks){
@@ -265,7 +286,7 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
    chunk.visible=bound.center.distanceToSquared(pos)<(range+bound.radius)**2
   }
   lights.forEach(m=>m.color.setScalar(.23+.77*dusk))
-  ads.forEach((m,i)=>m.color.setScalar(.79+.23*dusk+.08*Math.sin(time+i)))
+  ads.forEach((m,i)=>m.color.setScalar(.67+.49*dusk+.045*Math.sin(time+i)))
   const phase=time%13
   signals.forEach(m=>m.material.color.set(m.userData.channel===(phase<6?0:phase<8?1:2)?[0x57ff92,0xffb54d,0xff3333][m.userData.channel]:0x242c36))
   if(site===4){

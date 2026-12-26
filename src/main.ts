@@ -7,7 +7,7 @@ let climate:ReturnType<typeof living>|undefined
 import {mirrors} from './cabin'
 import {parts,labels,type Kit} from './workshop'
 import {redlines,tuneCar,rivals,rivalCar,stages} from './race'
-import {evening,daylight} from './lighting'
+import {evening,daylight,raceProbe} from './lighting'
 import {showroomScene,loadRig} from './showroom'
 import './club.css'
 import {loadMeridian} from './meridian'
@@ -35,6 +35,7 @@ const camera=new T.PerspectiveCamera(52,1,.045,1100)
 const env=new RoomEnvironment(),pm=new T.PMREMGenerator(renderer),texture=pm.fromScene(env).texture
 const hdr=evening(),night=pm.fromEquirectangular(hdr).texture
 const outdoor=[false,true].map(warm=>{const sky=daylight(warm);const result=pm.fromEquirectangular(sky).texture;sky.dispose();return result})
+const probes=outdoor.map(map=>raceProbe(renderer,map,night))
 hdr.dispose();env.dispose();pm.dispose()
 let scene=new T.Scene(),cars:ReturnType<typeof vehicle>[]=[],path=circuit(0),race=new Race(path,0,0)
 import {extendedCircuit} from './world.ts'
@@ -389,27 +390,52 @@ function launch(){
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
  const track=trial?8:mode===6?7:data.track;clear();path=(expanded?extendedCircuit:circuit)(track);sun=landscape(scene,track,path,opt.Lighting,mode,opt.Reflections,opt.Vegetation)
 
- scene.environment=track===0?night:outdoor[Number([1,3,7].includes(track))]
+ const region=Number([1,3,7].includes(track))
+ scene.environment=outdoor[region]
+ scene.userData.illuminate=(day:number,gold:number,cover:number,tunnel:number)=>{
+  probes[region](scene,track,day,gold,cover)
+  renderer.toneMappingExposure=1.095-.15*day+.052*cover-.035*gold+.08*tunnel
+ }
  if(track!==0)scene.environmentIntensity=track===6?.53:.72
- sun.castShadow=!!opt.Shadows;sun.shadow.mapSize.setScalar(opt.Shadows===2?2048:512);Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.0005
+ sun.castShadow=!!opt.Shadows;sun.shadow.mapSize.setScalar(opt.Shadows===2?2048:512);Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=opt.Shadows===2?-.00023:-.00048;sun.shadow.normalBias=opt.Shadows===2?.018:.046;sun.shadow.radius=opt.Shadows===2?2.1:1.15
  race=new Race(path,mode,data.car,data.levels[data.car],stage);race.handling=opt.Handling;race.assist=!!opt.Assist;race.sensitivity=opt.Sensitivity/100;race.driftAssist=opt.DriftAssist/100
  gantry=scene.children.filter(o=>o.name==='gridLamp') as typeof gantry
  debris=sparks(scene)
  cars=race.cars.map(c=>{const boss=c.id===1&&mode===7;const car=vehicle(c.model,boss?paints[stage%paints.length]:c.id?paints.filter(v=>v!==data.paint[data.car])[c.id-1]:data.paint[c.model],c.id?0:data.finishes[c.model],c.id?stage%4:data.rims[c.model],boss?{Vinyl:stage%3+1,WingKit:stage%2,WheelKit:1,Stripes:stage%4}:c.id?{}:opt.Damage?data.kits[c.model]:{...data.kits[c.model],Damage:0},boss?rivals[stage]:c.id?'ACELAP':data.plates[c.model]);if(!c.id&&opt.Graphics>=2){if(opt.Bloom)car.chassis.add(car.flare);if(mode!==6&&opt.Reflections>0)car.root.add(car.reflection)};scene.add(car.root);return car})
  exhaust()
  climate=living(scene,path,sun,opt,cars[0].root)
+ // Three computes visibility after attenuation. Skip the BRDF for lights
+ // outside their range without changing light counts or recompiling at dusk.
+ const guarded=T.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\( directLight,[^;]+;/g,
+  call=>'if (directLight.visible) { '+call+' }')
+ const prepared=new Set<T.Material>()
  const level=Math.min(renderer.capabilities.getMaxAnisotropy(),[1,2,4,8][opt.Textures])
  scene.traverse(o=>{
   if(!(o instanceof T.Mesh))return
   for(const m of Array.isArray(o.material)?o.material:[o.material]){
-   if(m.aoMap)m.aoMapIntensity=[0,.35,.64,.9][opt.Occlusion]
+   if(m instanceof T.MeshStandardMaterial&&!prepared.has(m)){
+    prepared.add(m)
+    const compile=m.onBeforeCompile.bind(m),key=m.customProgramCacheKey()
+    m.onBeforeCompile=(shader,r)=>{
+     compile(shader,r)
+     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',guarded)
+    }
+    m.customProgramCacheKey=()=>key+'-bounded'
+   }
+   if(m.aoMap)m.aoMapIntensity=[0,.38,.69,.88][opt.Occlusion]
+   if(o.name==='Paint'||o.name==='Carbon'||o.name==='SmokeGlass'){
+    o.receiveShadow=!!opt.Shadows&&o.name!=='Carbon'
+    if(o.name==='Paint'&&m.clearcoat>.5)m.clearcoatRoughness=.2
+    if(o.name==='SmokeGlass')m.roughness=.125
+    if(o.name==='Carbon')m.roughness=.38
+   }
    for(const tex of [m.map,m.normalMap,m.roughnessMap]){
     const demand=m.map===tex?level:Math.max(1,level/2)
     if(tex&&tex.anisotropy!==demand){tex.anisotropy=demand;tex.needsUpdate=true}
    }
   }
  })
- footprint=cars[0].lamps?beamFootprint(scene):undefined
+ footprint=beamFootprint(scene)
  beamMode=0
  spill=undefined
  if(cars[0].lamps&&opt.Lighting>=2&&opt.Reflections){
@@ -514,10 +540,8 @@ function results(){
   const state=climate!.update(delta,origin,0,false,covered(focusD),focusD)
   forward.set(0,0,1).applyQuaternion(cars[0].root.quaternion)
   const level=beamLevel(beamMode,state.night,weather.rain,covered(focusD))
-  if(cars[0].lamps){roadBeam(head,level,origin,forward);footprint?.(level,origin,forward)}
-  else {head.position.copy(origin).addScaledVector(forward,2.2).y+=.85;head.target.position.copy(origin).addScaledVector(forward,17)}
+  roadBeam(head,level,origin,forward);footprint?.(level,origin,forward)
   for(const car of cars)if(car.root.visible)car.lamps?.(car===cars[0]?level:beamLevel(0,state.night,state.rain,covered(focusD)),state.wet,!!car.root.userData.filmBrake)
-  sun.target.position.copy(origin)
  }
  function cameraShot(angle:number,height:number,radius:number,blend=1,layout=false){
   const a=cars[0].root.rotation.y+side*angle
@@ -880,9 +904,9 @@ function drive(dt:number,elapsedFrame:number){
   }
  }
  if(!cars[0].lamps){
- head.visible=state.dusk>.13
- head.intensity=state.dusk*(underground?238:164)
- head.position.copy(origin).addScaledVector(t,2.2).y+=.85;head.target.position.copy(origin).addScaledVector(t,17)
+ const level=beamLevel(beamMode,state.night,state.rain,underground)
+ roadBeam(head,level,origin,t);footprint?.(level,origin,t)
+
  }
  const player=cars[0]
  player.root.updateMatrixWorld()

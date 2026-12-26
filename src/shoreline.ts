@@ -77,8 +77,8 @@ export function shoreline(scene:T.Scene,path:ReturnType<typeof circuit>,quality:
   vec2 q=projected.xy/max(.001,projected.w)+slope*vec2(.11,.43);
   float confidence=reflected*smoothstep(.0,.08,min(min(q.x,q.y),min(1.-q.x,1.-q.y)));
   vec3 reflectedLight=mix(skyTint*.68,texture2D(tDiffuse,clamp(q,.001,.999)).rgb,confidence);
-  vec3 col=mix(water,reflectedLight*vec3(.52,.71,.8),min(.72,fresnel*.52+.13));
-  col+=vec3(1.,.89,.68)*sunPower*pow(max(0.,dot(reflect(-v,n),sunRay)),240.)*4.;
+  vec3 col=mix(water,reflectedLight*vec3(.75,.86,.93),min(.86,fresnel*.73+.065));
+  col+=vec3(1.,.89,.68)*sunPower*pow(max(0.,dot(reflect(-v,n),sunRay)),185.)*2.65;
   col+=smoothstep(.65,.98,shallow)*smoothstep(.45,.78,a.y)*.28*sunPower;
   gl_FragColor=vec4(mix(skyTint,col,exp(-haze*haze*range*range)),1.);
   #include <tonemapping_fragment>

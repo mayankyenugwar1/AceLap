@@ -10,10 +10,10 @@ export function roadBeam(light:T.SpotLight,level:number,origin:T.Vector3,t:T.Vec
  light.visible=true
  light.distance=main?88:44
  light.angle=main?.305:.49
- light.penumbra=.73
- light.intensity=level?(main?765:246):0
+ light.penumbra=.64
+ light.intensity=level?(main?830:315):0
  light.position.copy(origin).addScaledVector(t,2.36).y+=.66
- light.target.position.copy(origin).addScaledVector(t,main?39:15)
+ light.target.position.copy(origin).addScaledVector(t,main?42:19)
 }
 
 export function assembly(root:T.Group,reflection:T.Group,id:number){
@@ -31,15 +31,16 @@ export function assembly(root:T.Group,reflection:T.Group,id:number){
  rear.color.setHex(0x990610)
  rear.emissive.setHex(0xff0710)
  return (level=0,wet=0,braking=false)=>{
-  glow.set(level?(level===2?.5:.36)*(1+wet*.32):.009,braking?.42:level?.28:.09)
+  glow.set(level?(level===2?.5:.36)*(1+wet*.32):.009,braking?.33:level?.2:.055)
   if(filament)filament.emissiveIntensity=braking?5.4:level?2.65:1.53
   iris.emissiveIntensity=[0,3.2,5.1][level]
   strip.emissiveIntensity=level?1.64:1.26
   rear.emissiveIntensity=braking?3.65:level?1.14:.52
   if(reflection.parent)for(const m of reflection.children){
    if(m instanceof T.Mesh){
-    m.material.opacity=(braking?.16:level?.043:.018)*(1+2*wet)
-    m.scale.y=.51+wet*.9
+    m.material.opacity=(braking?.12:level?.041:.012)*(.46+2.55*wet)
+    m.scale.y=.42+wet*(braking?1.16:.89)
+    m.scale.x=.68+.27*wet
    }
   }
  }
