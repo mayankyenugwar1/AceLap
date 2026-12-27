@@ -1,3 +1,4 @@
+import {cabinOpening} from './interiorShell.ts'
 import {e46Lenses,e46Finish} from './e46Lights.ts'
 import {detail,pigment,optics,prism} from './materials.ts'
 import {fit} from './fit.ts'
@@ -14,15 +15,22 @@ function batch(source:T.Object3D,id:number){
  const rig=new T.Group()
  rig.name=source.name
  rig.position.copy(source.position)
+ const cabin=source.name==='Body'?cabinOpening(id):null
+ // E46 seat bolsters were exported with the exterior stripe material.
+ const seat=id===9&&cabin?source.getObjectByName('Cabin') as T.Mesh:undefined
  const inv=source.matrixWorld.clone().invert()
  const batches=new Map<T.Material,T.BufferGeometry[]>()
  source.traverse(o=>{
   if(!(o instanceof T.Mesh))return
+  const label=o.userData.name??o.name
+  if(cabin&&label==='Seat shelf')return
   const g:T.BufferGeometry=o.geometry.clone()
   if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
   g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
+  cabin?.trim(g,label,o.material.name)
   // Divo's two mirror inserts share SmokeGlass with all four windows.
   let material=o.material
+  if(seat&&material.name==='Navy'&&/^Navy[.]00[2367]$/.test(label))material=seat.material
   if(id===11&&material.name==='SmokeGlass'){
    g.computeBoundingBox()
    const bounds=g.boundingBox!
@@ -69,6 +77,7 @@ function batch(source:T.Object3D,id:number){
   m.name=material.name;m.castShadow=["Paint","SmokeGlass","Rubber","Navy","StockWing"].includes(m.name);rig.add(m)
   parts.forEach(p=>p.dispose())
  }
+ cabin?.finish(rig)
  return rig
 }
 
