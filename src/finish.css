@@ -4,17 +4,18 @@
 .film:before,.film:after{content:"";position:absolute;left:0;right:0;height:7vh;background:#020408;animation:bars .52s both;z-index:1}
 .film:before{top:0;transform-origin:top}.film:after{bottom:0;transform-origin:bottom}
 @keyframes bars{from{transform:scaleY(0)}}
-#finish .flash{position:absolute;inset:0;background:#fff9dc;animation:shutter .38s .31s both;pointer-events:none}
-@keyframes shutter{0%,100%{opacity:0}45%{opacity:.42}}
+#finish .flash{position:absolute;inset:0;background:#fff9dc;animation:shutter .28s both;pointer-events:none}
+@keyframes shutter{0%,100%{opacity:0}45%{opacity:.31}}
 #finish .ribbon{position:absolute;top:12%;width:100%;text-align:center;animation:banner .68s .35s cubic-bezier(.15,.72,.24,1) both;filter:drop-shadow(0 5px 12px #050915a1)}
 #finish .ribbon div{font:italic 900 clamp(13px,2.15vh,30px) Arial;letter-spacing:.37em;color:#fff;text-shadow:0 1px 6px #000}
-#finish .ribbon b{display:inline-block;position:relative;margin:.065em 0;transform:skewX(-8deg);font:italic 1000 min(11vw,15vh)/1 Arial;letter-spacing:-.075em;background:linear-gradient(#fff 5%,var(--metal) 66%,#fff1ce);color:transparent;background-clip:text;padding:0 .22em .04em}
+#finish .ribbon b{display:inline-block;position:relative;margin:.065em 0;transform:skewX(-8deg);font:italic 1000 min(6vw,10vh)/1 Arial;letter-spacing:-.04em;background:linear-gradient(#fff,var(--metal) 46%,var(--metal));color:transparent;background-clip:text;padding:0 .22em .04em}
 #finish .ribbon b:before,#finish .ribbon b:after{content:"";position:absolute;top:53%;height:2px;width:30vw;right:100%;background:linear-gradient(90deg,transparent,var(--metal));box-shadow:0 4px 18px var(--metal)}
 #finish .ribbon b:after{left:100%;transform:rotate(180deg)}
 @keyframes banner{from{opacity:0;transform:translateX(-26%) scale(1.3);filter:blur(9px)}}
 #finish .skip{position:absolute;right:3vw;bottom:1vh;z-index:2}
 #finish .skip button{background:none;color:#eef6ffb0;letter-spacing:.14em;font:700 11px Arial;border:none;width:auto}
-.highlight{position:absolute;top:11vh;left:4vw;letter-spacing:.14em;background:#050919bc;padding:12px 18px;border-left:4px solid var(--metal)}
+#finishPhoto{position:fixed;inset:0;width:100vw;height:100vh;background:#030918;object-fit:contain;z-index:54;pointer-events:none}
+@media(min-aspect-ratio:13/10){#finishPhoto.classified{object-position:left center;width:65vw;object-fit:contain;background:#030918}}
 .confetti span{position:absolute;top:-3vh;width:6px;height:12px;background:#ffdc70;animation:foil 4s ease-in both}
 .confetti span:nth-child(3n){background:#fff9d8;width:4px}
 .confetti span:nth-child(5n){background:#ee9439;height:7px}

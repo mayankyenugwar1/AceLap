@@ -451,7 +451,7 @@ function launch(){
  tracksGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(skidSegments*18),3).setUsage(T.DynamicDrawUsage));tracksGeo.setDrawRange(0,0)
  marks=new T.Mesh(tracksGeo,new T.MeshBasicMaterial({color:0x0b1019,side:T.DoubleSide,transparent:true,opacity:.48,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
  marks.frustumCulled=false;marks.renderOrder=2;scene.add(marks);trail=0;previousTracks=[]
- delete el("#grid").dataset.step;tape=new Highlights();settled=false;prepareFinish();snap=true;clock=-4;accum=steer=0;resume()
+ delete el("#grid").dataset.step;peakSpeed=0;settled=false;prepareFinish();snap=true;clock=-4;accum=steer=0;resume()
  }))
 }
 function resume(){sampleCount=pressure=headroom=0;cooldown=.55;average=.016;screen='run';main.hidden=true;hud.hidden=false;keys.clear()}
@@ -472,20 +472,23 @@ function navigation(){
  leave('⚙  Settings',settings)
 }
 const driver=(i:number)=>mode===7&&i===1?rivals[stage]:['You','Nova','Kai','Ash','Lux','Rio'][i]
-import {Highlights,playFrame,podium,type Clip} from './highlights'
+import {podium} from './highlights'
+import {finishLabel,photograph,savePhoto} from './finishPhoto'
+let finishPhoto:HTMLCanvasElement|undefined
 import {finishCue,prepareFinish,endCue} from './sound'
 import './finish.css'
-let tape=new Highlights(),settled=false,cupEncore=false
+let peakSpeed=0,settled=false,cupEncore=false
 let finishTick:(dt:number)=>void=()=>{},skipFinish=()=>{}
 const finishLayer=document.createElement('div')
 finishLayer.id='finish';document.body.append(finishLayer)
 function resetFinish(){
+ finishPhoto?.remove();finishPhoto=undefined
  finishLayer.replaceChildren();finishLayer.className=''
  hud.style.opacity='';canvas.style.filter=''
  finishTick=skipFinish=()=>{};endCue()
 }
 
-function results(){
+function results(previous:T.Vector3[]){
  const p=race.cars[0]
  if(settled||!p.finish)return
  settled=true
@@ -501,78 +504,53 @@ function results(){
   order.forEach((c,i)=>data.points[c.id]+=[10,7,5,3,2,1][i]);data.round=(data.round+1)%3
  }
  save()
- const clips=tape.clips(),finish=clips[clips.length-1]
  const solo=order.length===1
- const place=solo?(mode===5?'Drift challenge':'Time trial'):rank+(['','st','nd','rd'][rank]||'th')+' place'
+ const place=solo?(mode===5?'Drift challenge':'Time trial'):finishLabel(rank).place
  const title=solo?(mode===5?medal?'Drift gold':'Target missed':'Trial complete'):['Race complete','Victory','Silver','Bronze'][medal]
- const accent=['#53ebef','#ffce60','#d6e6fa','#eda26c'][medal]
+ const accent=solo?'#ffffff':finishLabel(rank).color
  const unlock=won?(stage===0?'Heritage livery unlocked':stage===2?'Solace GT available':stage===14?'Apex champion':'Next rival / '+rivals[stage+1]):''
  const fastest=order.reduce((a,b)=>a.best<=b.best?a:b)
- const start=camera.position.clone(),rotation=camera.quaternion.clone(),fov=camera.fov
- const mix=T.MathUtils.lerp
- const origin=cars[0].root.position
- const target=new V(),forward=new V()
- const side=p.x>0?-1:1
- let progress=0,replaying=false,shown=false,clipIndex=-1,focusD=p.d
- const line=path.length*race.goal/8
- const gold=medal===1&&opt.Particles&&!matchMedia('(prefers-reduced-motion: reduce)').matches?streamers(scene,path.pos(line),path.dir(line),opt.Graphics>1?128:54):undefined
- let lastFraction=0
- const duration=medal===1?5.65:medal?3.75:2.35
+ const victory=!solo&&rank===1
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  finishLayer.style.setProperty('--metal',accent)
  keys.clear();climate?.hideGlass();hud.classList.remove('boost')
- function stageFrame(clip:Clip,fraction:number,delta:number){
-  const frames=clip.frames
-  const step=Math.max(0,fraction-lastFraction)*(frames[frames.length-1].time-frames[0].time)
-  lastFraction=fraction
-  const weather=climate!.forecast
-  playFrame(clip,fraction,(id,[x,z,yaw,d,lane,v,turn,roll,pitch,brake,boost,done])=>{
-   const car=cars[id],root=car.root
-   if(!id){focusD=d}
-   root.visible=!id||(!done&&Math.hypot(x-origin.x,z-origin.z)<165)
-   if(!root.visible)return
-   root.userData.filmBrake=brake
-   const grade=path.dir(d).y
-   root.position.set(x,path.pos(d,lane).y+.014,z)
-   root.rotation.set(-Math.asin(grade),-yaw,0,'YXZ')
-   car.detail(root.position.distanceTo(origin),opt.Graphics)
-   car.animate(v*step,-turn,!!brake,boost,roll,pitch,false,0,undefined,undefined,true)
-  })
-  // Freeze the forecast while allowing rain, sky and track lighting to keep moving.
-  const state=climate!.update(delta,origin,0,false,covered(focusD),focusD)
-  forward.set(0,0,1).applyQuaternion(cars[0].root.quaternion)
-  const level=beamLevel(beamMode,state.night,weather.rain,covered(focusD))
-  roadBeam(head,level,origin,forward);footprint?.(level,origin,forward)
-  for(const car of cars)if(car.root.visible)car.lamps?.(car===cars[0]?level:beamLevel(0,state.night,state.rain,covered(focusD)),state.wet,!!car.root.userData.filmBrake)
- }
- function cameraShot(angle:number,height:number,radius:number,blend=1,layout=false){
-  const a=cars[0].root.rotation.y+side*angle
-  const r=radius*Math.max(1,1.48/camera.aspect)
-  target.set(Math.sin(a)*r,height,Math.cos(a)*r).add(origin)
-  target.y+=path.dir(focusD).y*r*Math.cos(angle)
-  camera.position.lerpVectors(start,target,blend)
-  camera.lookAt(origin.x,origin.y+.66,origin.z)
-  if(blend<1)camera.quaternion.slerp(rotation,1-blend)
-  camera.fov=mix(fov,layout?42:44,blend)
-  if(layout&&camera.aspect>1.22)camera.translateX(r*.158*camera.aspect)
-  if(!layout)camera.translateY(.53*blend)
+ screen='cinema';hud.hidden=true;main.hidden=true;canvas.style.filter=''
+ const poses=cars.map(car=>car.root.position.clone()),origin=poses[0]
+ const gold=victory&&opt.Particles&&!reduced?streamers(scene,origin,path.dir(p.d),opt.Graphics>1?128:54):undefined
+ gold?.update(.5)
+ // Hold a single trackside camera. Only the last simulation interval is stretched.
+ camera.position.set(p.x>0?-3.65:3.65,1.65,5.1).applyQuaternion(cars[0].root.quaternion).add(origin)
+ camera.lookAt(origin.x,origin.y+1.05,origin.z)
+ camera.fov=37
+ const lens=camera.clone()
+ lens.aspect=Math.max(1.5,Math.min(2.1,camera.aspect))
+ const shot=photograph(renderer,scene,lens)
+ finishPhoto=shot
+ finishCue(victory?1:0)
+ let frozenAt=-1
+ const started=performance.now()
+ function freeze(){
+  if(frozenAt>=0)return
+  frozenAt=performance.now()
+  cars.forEach((car,i)=>car.root.position.copy(poses[i]))
+  gold?.dispose();syncDrivers()
+  finishLayer.before(shot)
+  finishLayer.className='film'
+  finishLayer.innerHTML='<div class="flash"></div><div class="ribbon"><b>'+(solo?title:finishLabel(rank).headline)+'</b></div><div class="skip"><button>Skip / Space</button></div>'
+  finishLayer.querySelector('button')!.onclick=board
  }
  function leave(fn:()=>void){
   if(screen!=='classification')return
   resetFinish();cupEncore=false;screen='';fn()
  }
  function board(){
-  if(screen!=='cinema'&&screen!=='replay')return
-  const first=!shown;shown=true;screen='classification'
-  hud.hidden=true;hud.style.opacity='';canvas.style.filter=''
-  lastFraction=1;stageFrame(finish,1,0)
-  for(const car of cars.slice(1))car.root.visible=false
-  cameraShot(.75,1.62,8.75,1,true)
-  if(first){gold?.dispose();finishCue(medal,true)}
+  if(screen!=='cinema')return
+  freeze();screen='classification';shot.classList.add('classified')
+  finishCue(0,true)
   const stats=[
    ['Total time',fmt(p.finish)], [eventId()?'Best run':'Best lap',fmt(p.best)],
    [eventId()?'Fastest run':'Fastest lap',fmt(fastest.best)+' · '+driver(fastest.id)],
-   ['Top speed',Math.round(tape.peak*3.6)+' km/h'],['Drift score',Math.floor(p.drift).toLocaleString('en-US')],
+   ['Top speed',Math.round(peakSpeed*3.6)+' km/h'],['Drift score',Math.floor(p.drift).toLocaleString('en-US')],
    ['Wins',data.wins]
   ]
   const cupSummary=final?'<div class="cup">Cup final · '+[...order].sort((a,b)=>data.points[b.id]-data.points[a.id]).map(c=>driver(c.id)+' '+data.points[c.id]).join(' / ')+'</div>':''
@@ -596,14 +574,14 @@ function results(){
   add('Continue',()=>leave(menu))
   add('Race Again',()=>leave(()=>{cupEncore=cup;launch()}))
   if(cup)el('#finish .finishActions button:nth-child(2)').title='Exhibition race. Cup points are already recorded.'
-  add('Watch Replay',()=>begin(true))
+  add('Download PNG',()=>savePhoto(shot,names[p.model],rank))
   add('Return to Garage',()=>leave(()=>{preview=data.car;showroom();garage(menu)}))
   add('Next Event',()=>leave(()=>{
    if(cup&&!final&&data.round){data.track=data.round;launch()}
    else {preview=data.car;showroom();if(mode===7)apex();else choose()}
   }))
   const [money,experience]=finishLayer.querySelectorAll('em'),level=el('#finish .level'),meter=el('#finish .meter div')
-  let t=first&&!reduced?0:2
+  let t=!reduced?0:2
   finishTick=dt=>{
    t+=dt
    if(t<1.7||!money.dataset.done){
@@ -613,58 +591,24 @@ function results(){
     meter.style.width=(total%500)/5+'%'
     if(u===1)money.dataset.done='yes'
    }
-   climate?.update(dt*.23,origin,0,false,covered(focusD),focusD)
-   cameraShot(.75+(reduced?0:.09*Math.sin(t*.39)),1.62,8.75,1,true)
   }
   finishTick(0)
  }
- function begin(replay:boolean){
-  replaying=replay;progress=0;clipIndex=-1;lastFraction=0
-  screen=replay?'replay':'cinema';main.hidden=true;keys.clear()
-  if(!replay)finishCue(medal)
-  else endCue()
-  finishLayer.className='film'
-  finishLayer.innerHTML=`<div class="flash"></div><div class="ribbon"><div>${place}</div><b>${title}</b></div><div class="skip"><button>Skip &nbsp; / &nbsp; Space</button></div>`
-  const ribbon=el('#finish .ribbon')
-  if(replay){ribbon.className='highlight';ribbon.textContent='Replay'}
-  else if(medal===1&&opt.Particles&&!reduced){
-   const field=document.createElement('div');field.className='confetti'
-   for(let i=0;i<(opt.Graphics?66:26);i++){
-    const chip=document.createElement('span')
-    chip.style.cssText='left:'+((i%2?70:0)+i*17%31)+'%;animation-delay:'+(i%13*.17)+'s;animation-duration:'+(2.3+i%8*.28)+'s'
-    field.append(chip)
-   }
-   finishLayer.prepend(field)
+ skipFinish=board
+ finishTick=()=>{
+  const now=performance.now()
+  if(frozenAt>=0){
+   if(now-frozenAt>=3000)board()
+   return
   }
-  el('#finish button').onclick=board
-  skipFinish=board
-  finishTick=dt=>{
-   progress+=dt
-   if(!replay)gold?.update(progress)
-   const index=replaying?Math.floor(progress/3.5):clips.length-1
-   if(index>=clips.length||(!replaying&&progress>=duration)){board();return}
-   const clip=clips[index]
-   if(index!==clipIndex){
-    lastFraction=0;clipIndex=index
-    if(replaying)ribbon.textContent='●  REPLAY   /   '+clip.label+'   '+(index+1)+' / '+clips.length
-   }
-   const u=replaying?(progress%3.5)/3.5:progress/duration
-   const blend=T.MathUtils.smoothstep(progress,0,.46)
-   if(!replaying){
-    hud.style.opacity=String(1-blend)
-    if(blend===1)hud.hidden=true
-   }
-   const cut=!replay&&progress<.48
-   if(!reduced&&opt.PostFX)canvas.style.filter=cut?'blur('+(1.45*Math.sin(progress/.48*Math.PI))+'px)':''
-   const part=replay?u:Math.max(0,(progress-.48)/(duration-.48))
-   if(cut){lastFraction=1;stageFrame(clip,1,0)}
-   else stageFrame(clip,replay?part:.38+.62*(1-(1-part)**1.35),dt*.36)
-   const angle=replay&&index%2?mix(.42,2.93,u):mix(3.51,.34,T.MathUtils.smoothstep(u,.04,1))
-   cameraShot(angle,1.38+1.04*Math.sin(u*Math.PI),6.45+.62*Math.sin(u*Math.PI),replay?1:blend)
-  }
-  if(reduced&&!replay)board()
+  const u=reduced?1:Math.min(1,(now-started)/320)
+  if(u>=1){freeze();return}
+  cars.forEach((car,i)=>{
+   if(previous[i].distanceToSquared(poses[i])<25)
+    car.root.position.lerpVectors(previous[i],poses[i],1-(1-u)**2)
+  })
  }
- begin(false)
+ finishTick(0)
 }
 
 function press(k:string){
@@ -696,7 +640,7 @@ function press(k:string){
 onkeydown=e=>{
  if(screen==='intro'&&['Space','Enter','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat){startAudio();skipIntro()}return}
  if(screen===''&&['Enter','Space'].includes(e.code)&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();if(!e.repeat)main.querySelector<HTMLButtonElement>('nav .primary')?.click();return}
- if(screen==='cinema'||screen==='replay'){
+ if(screen==='cinema'){
   e.preventDefault()
   if(!e.repeat&&['Enter','Space','Escape'].includes(e.code))skipFinish()
   return
@@ -850,7 +794,7 @@ function drive(dt:number,elapsedFrame:number){
  if(clock<0)p.rpm=960+(input.gas>0?3520+1300*Math.sin(clock*10):Math.max(0,1-Math.abs(clock+3.5)*2)*2080)
  const gate=p.gates,hit=p.event
  climate!.advance(dt);race.weatherGrip=climate!.forecast.grip;race.wetness=climate!.forecast.wet
- while(accum>=1/120&&!p.finish){race.step(1/120,input,opt.Difficulty);if(mode!==2)tape.sample(race);accum-=1/120}
+ while(accum>=1/120&&!p.finish){race.step(1/120,input,opt.Difficulty);peakSpeed=Math.max(peakSpeed,p.speed);accum-=1/120}
  if(gate!==p.gates&&!p.finish){
  const tag=el('#notice')
  tag.textContent=p.gates%8?'CHECKPOINT  '+(p.gates%8)+' / 8':'LAP  '+p.laps
@@ -869,7 +813,9 @@ function drive(dt:number,elapsedFrame:number){
  cars[0].scar?.set(k.dx,.51,k.dz,k.Damage);save()
  }
  }
- syncDrivers()
+ const approach=p.finish?cars.map(car=>car.root.position.clone()):undefined
+ if(approach)cars[0].setDriving(true)
+ else syncDrivers()
  for(const c of race.cars){
  const car=cars[c.id],root=car.root
  const mix=snap||c.finish?1:clamp(accum*120,0,1)
@@ -878,7 +824,7 @@ function drive(dt:number,elapsedFrame:number){
  root.position.set(c.prevX+(c.X-c.prevX)*mix,path.pos(visualD,c.x).y+.014,c.prevZ+(c.Z-c.prevZ)*mix)
  root.rotation.set(-Math.asin(grade)*Math.cos(c.yaw),-heading,0,'YXZ')
  root.visible=!c.finish||!c.id
- car.detail(Math.hypot(c.X-p.X,c.Z-p.Z),opt.Graphics);car.animate(c.finish?0:c.v*dt,-c.delta,c.braking,opt.Particles?c.boostFX:0,c.roll,c.pitch,!c.id&&cam===3,opt.Particles?c.pop/.112:0,c.travel,c.spring,true)
+ car.detail(Math.hypot(c.X-p.X,c.Z-p.Z),opt.Graphics);car.animate(c.finish?0:c.v*dt,-c.delta,c.braking,opt.Particles?c.boostFX:0,c.roll,c.pitch,!c.id&&cam===3&&!p.finish,opt.Particles?c.pop/.112:0,c.travel,c.spring,true)
  }
  const origin=cars[0].root.position,t=new V(-Math.sin(p.heading),path.dir(p.d).y*Math.cos(p.yaw),Math.cos(p.heading))
  sun.target.position.copy(origin);sun.position.copy(origin).add(mode!==6&&data.track===3?new V(11,12,58):new V(30,55,20))
@@ -1002,7 +948,7 @@ function drive(dt:number,elapsedFrame:number){
  if(mode===4||mode===6)el('.timing').innerHTML='<small>'+Math.max(0,Math.ceil(path.length*race.goal/8-p.d))+' M LEFT</small><br>'+fmt(race.time)
  if([4,5,6].includes(mode))el('.gates').innerText=mode===5?'DRIFT '+Math.floor(p.drift)+' / 300':'GATE '+Math.min(p.gates+1,race.goal)+' / '+race.goal
  }
- if(p.finish)results()
+ if(approach)results(approach)
 }
 // Count resolved model jobs, the hardware kit, the roof rig and the first rendered frame.
 const fleet=[new URL('../assets/models/AceR1.glb',import.meta.url).href,new URL('../assets/models/PhantomGT.glb',import.meta.url).href,new URL('../assets/models/VortexX.glb',import.meta.url).href,new URL('../assets/models/Nightblade.glb',import.meta.url).href,new URL('../assets/models/ApexRS.glb',import.meta.url).href,new URL('../assets/models/Vector36.glb',import.meta.url).href,new URL('../assets/models/Ironvale.glb',import.meta.url).href,new URL('../assets/models/Solace.glb',import.meta.url).href,new URL('../assets/models/VortexSVX.glb',import.meta.url).href,new URL('../assets/models/E46.glb',import.meta.url).href,new URL('../assets/models/Falcon992.glb',import.meta.url).href,new URL('../assets/models/Divo.glb',import.meta.url).href]
@@ -1040,7 +986,7 @@ function tick(now:number){
  if(linkRegion&&race.cars[0].laps>laps){data.track=(data.track+1)%tracks.length;launch()}
  adapt(dt,cap)
  }
- else if(['cinema','classification','replay'].includes(screen))finishTick(dt)
+ else if(['cinema','classification'].includes(screen))finishTick(dt)
  else if(screen==='photo'){
  const origin=cars[0].root.position
  photoAngle+=dt*1.6*(down('ArrowRight')-down('ArrowLeft'))
@@ -1072,9 +1018,11 @@ function tick(now:number){
  camera.lookAt(0,bay?(full?.69:.805-framing*(innerWidth<700?.071:.005)):.974,0);camera.translateX(-distance*(bay?.004:innerWidth<700?.074:.13)*camera.aspect);camera.fov=2*Math.atan(Math.tan(41*Math.PI/360)*framing/distance)*180/Math.PI
  }
  }
- if(screen!=='run')syncDrivers()
+ if(screen!=='run'&&screen!=='cinema')syncDrivers()
  const p=race.cars[0];audio(screen==='run'?p.speed:-1,opt,p,race.cars,covered(p.d),screen==='Garage'||screen==='intro'||screen==='',screen==='Paused'||screen==='photo',screen==='run'&&cam===3,trial?8:mode===6?7:data.track,preview)
- camera.updateProjectionMatrix();renderer.info.reset();renderer.render(scene,camera);if(screen==='photo')photos.afterRender()
+ if(!finishPhoto?.isConnected){
+  camera.updateProjectionMatrix();renderer.info.reset();renderer.render(scene,camera);if(screen==='photo')photos.afterRender()
+ }
  if(screen==='run'&&opt.Particles&&opt.PostFX>0&&opt.Graphics>0&&(cam!==3||p.boostFX>.01))composite(p.boostFX*(.6+opt.PostFX*.2),camera,cars[0].chassis,cars[0].chassis.visible,opt.MotionBlur,opt.Bloom)
  if(firstFrame){firstFrame=false;loaded();main.classList.add('lit')}
  requestAnimationFrame(tick)
