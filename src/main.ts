@@ -1,3 +1,4 @@
+import {speedometer} from './speedometer'
 import {saveControls} from './transfer'
 import {loadRoadside} from './roadside'
 import {conditions} from './forecast'
@@ -27,6 +28,7 @@ if(location.hostname==='localhost'&&location.port==='5175'&&'serviceWorker' in n
 import {crash,rev,audio,tone,startAudio} from './sound'
 const el=<E extends HTMLElement=HTMLElement>(s:string)=>document.querySelector(s) as E
 const main=el('main'),hud=el('aside'),canvas=el<HTMLCanvasElement>('#view')
+const dial=speedometer(el('#speed'))
 const renderer=new T.WebGLRenderer({canvas,antialias:true})
 renderer.info.autoReset=false
 const composite=optics(renderer)
@@ -62,7 +64,7 @@ if(data.options.WeatherMode===undefined&&data.options.Weather>0){
 delete data.options.Weather
 data.options={...defaults.options,...data.options}
 const save=()=>localStorage.setItem('ace.v1',JSON.stringify(data))
-let opt=data.options,screen='intro',mode=0,preview=data.car,orbit=.89,cam=data.camera??0,clock=-4,accum=0,steer=0,frame=0,gear=0,drag=0
+let opt=data.options,screen='intro',mode=0,preview=data.car,orbit=.89,cam=data.camera??0,clock=-4,accum=0,steer=0,frame=0,drag=0
 const keys=new Set<string>()
 const fmt=(n:number)=>{const cs=Math.round(n*100);return isFinite(n)?Math.floor(cs/6000)+':'+((cs%6000)/100).toFixed(2).padStart(5,'0'):'--:--'}
 const eventId=()=>mode===6?6:mode===4?4:0
@@ -449,7 +451,7 @@ function launch(){
  tracksGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(skidSegments*18),3).setUsage(T.DynamicDrawUsage));tracksGeo.setDrawRange(0,0)
  marks=new T.Mesh(tracksGeo,new T.MeshBasicMaterial({color:0x0b1019,side:T.DoubleSide,transparent:true,opacity:.48,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
  marks.frustumCulled=false;marks.renderOrder=2;scene.add(marks);trail=0;previousTracks=[]
- delete el("#grid").dataset.step;tape=new Highlights();settled=false;prepareFinish();snap=true;clock=-4;accum=steer=gear=0;resume()
+ delete el("#grid").dataset.step;tape=new Highlights();settled=false;prepareFinish();snap=true;clock=-4;accum=steer=0;resume()
  }))
 }
 function resume(){sampleCount=pressure=headroom=0;cooldown=.55;average=.016;screen='run';main.hidden=true;hud.hidden=false;keys.clear()}
@@ -867,7 +869,6 @@ function drive(dt:number,elapsedFrame:number){
  cars[0].scar?.set(k.dx,.51,k.dz,k.Damage);save()
  }
  }
- const next=p.gear;if(gear!==next)gear=next
  syncDrivers()
  for(const c of race.cars){
  const car=cars[c.id],root=car.root
@@ -939,8 +940,7 @@ function drive(dt:number,elapsedFrame:number){
  el('#speed').style.visibility=cam===3&&opt.Minimal?'hidden':''
  follow(camera,p,path,origin,cam,dt,clock,opt.Shake*opt.ShakeStrength/100,snap,opt.Distance,opt.FOV,-player.root.rotation.y);snap=false
  hud.classList.toggle('boost',p.boostFX>.12)
- const meter=el<HTMLProgressElement>('#speed progress')
- if(meter){meter.max=p.stats[4];meter.value=p.tank}
+ dial(p.speed*3.6,p.rpm,redlines[p.model],p.v<-.2?'R':'G'+p.gear,p.tank/p.stats[4])
  const countdown=el('strong')
  const grid=el('#grid')
  for(let i=0;i<gantry.length;i++)gantry[i].material.color.setHex(clock>=.7?0x303541:clock>=0?0x39ff97:clock>=i-3?0xff1835:0x303541)
@@ -995,13 +995,6 @@ function drive(dt:number,elapsedFrame:number){
  el('#stats').innerHTML=(lead?'<small>Position</small><br><b>0'+(rank+1)+'</b> / 0'+ranking.length+'<div class="order">'+field+'</div>':'<i>'+modes[mode]+'</i>')+'<div class="timing"><small>LAP　'+(p.laps+1)+(mode===2?'':race.goal<=8?'/1':'/3')+'</small><br>'+fmt(race.time)+'<br><small>BEST　'+fmt(Math.min(best(),p.best))+'</small></div><div class="gates">GATE　'+(1+p.gates%8)+' / 8　 ·　 DRIFT '+Math.floor(p.drift)+'</div>'
  if(mode===4||mode===6)el('.timing').innerHTML='<small>'+Math.max(0,Math.ceil(path.length*race.goal/8-p.d))+' M LEFT</small><br>'+fmt(race.time)
  if([4,5,6].includes(mode))el('.gates').innerText=mode===5?'DRIFT '+Math.floor(p.drift)+' / 300':'GATE '+Math.min(p.gates+1,race.goal)+' / '+race.goal
- const speed=el('#speed')
- speed.style.setProperty('--rpm',Math.min(242,p.rpm/redlines[p.model]*242)+'deg')
- if(!speed.querySelector('progress'))speed.innerHTML='<i>'+(p.v<-.2?'R':'G'+gear)+'</i><br><b>'+Math.round(p.speed*3.6)+'</b><br><small>KM/H　•　'+Math.round(p.rpm)+' RPM</small><br><progress max="'+p.stats[4]+'" value="'+p.tank+'"></progress><br><small>NITRO</small>'
- const gearLabel=speed.querySelector('i')!,nextGear=p.v<-.2?'R':'G'+gear
- if(gearLabel.textContent!==nextGear){gearLabel.textContent=nextGear;gearLabel.animate([{transform:'scale(1.55)',color:'white'},{transform:'scale(1)'}],{duration:180})}
- speed.querySelector('b')!.textContent=String(Math.round(p.speed*3.6))
- speed.querySelector('small')!.textContent='KM/H  /  '+Math.round(p.rpm)+' RPM'
  }
  if(p.finish)results()
 }
