@@ -31,7 +31,7 @@ export function decodeSave(raw:string,defaults:Fields,lists:Menu,parts:Menu,coun
   const a=d[key]
   if(!Array.isArray(a)||a.length!==count||!a.every(check))bad()
  }
- each('levels',v=>Array.isArray(v)&&v.length===6&&v.every(l=>integer(l,3)))
+ each('levels',v=>Array.isArray(v)&&[6,9].includes(v.length)&&v.every(l=>integer(l,3)))
  each('paint',v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))
  each('plates',v=>typeof v==='string'&&/^[A-Z0-9 -]{1,8}$/.test(v))
  each('finishes',v=>integer(v,3))

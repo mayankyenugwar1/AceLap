@@ -1,3 +1,4 @@
+import {coachwork,wheelTrim} from './coachwork.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 let hardware:T.Group
@@ -14,14 +15,15 @@ export function brakes(root:T.Group,wheels:T.Group[],k:Kit,rim:number,id:number)
  }
  return wheels.map(w=>{
   const side=Math.sign(w.position.x)
+  wheelTrim(w,id,k,k.RimColor??[0xb5bac5,0xe5eff6,0xd09554,0x323541][rim])
   if(k.WheelKit===2)add(w,'Forge'+spokeCount[id],k.RimColor??[0xb5bac5,0xe5eff6,0xd09554,0x323541][rim],side)
   const cal=add(root,'Caliper',k.Caliper??[0xc72b24,0xd5a733,0xa3afbe,0x2263d7][id%4],side)
   cal.position.copy(w.position);return cal
  })
 }
 export const parts:Record<string,string[]>={
- LipKit:['Factory','Blade'],DiffuserKit:['Factory','Venturi'],ArchKit:['Stock','Wide'],SillKit:['Stock','Flared'],HoodKit:['Stock','Extractors'],WingKit:['Factory','GT foil','Delete'],WheelKit:['Factory','Turbine','Forged'],SideRing:['Black','White','Gold'],PipeKit:['Steel','Titanium','Copper'],Tint:['Smoke','Clear','Privacy'],Lights:['Ice','Amber','Blue'],Glow:['Off','Cyan','Red','Violet'],Stripes:['Off','Ivory','Ink','Gold'],Vinyl:['Off','Rally','Shard','Heritage'],Ride:['Standard','Low','Raised'],Cabin:['Graphite','Tan','Scarlet','Ivory'],Fabric:['Leather','Carbon','Suede'],Decal:['Standard','Clean','Numbers']}
-export const labels=['Front lip','Rear diffuser','Widebody','Side skirts','Hood','Spoiler','Spokes','Sidewalls','Exhaust','Window tint','Headlamps','Underglow','Stripes','Livery','Ride height','Interior','Material','Decals']
+ LipKit:['Factory','Blade','Canards'],DiffuserKit:['Factory','Venturi','Tunnel'],ArchKit:['Stock','Wide'],SillKit:['Stock','Flared','Track'],HoodKit:['Stock','Extractors'],WingKit:['Factory','GT foil','Delete','Apex GT'],WheelKit:['Factory','Turbine','Forged','Split Y','Cyclone'],SideRing:['Black','White','Gold','Sprint','Endurance'],PipeKit:['Steel','Titanium','Copper'],Tint:['Smoke','Clear','Privacy'],Lights:['Ice','Amber','Blue'],Glow:['Off','Cyan','Red','Violet'],Stripes:['Off','Ivory','Ink','Gold'],Vinyl:['Off','Rally','Shard','Heritage','Velocity'],Ride:['Standard','Low','Raised'],Cabin:['Graphite','Tan','Scarlet','Ivory'],Fabric:['Leather','Carbon','Suede'],Decal:['Standard','Clean','Numbers','Checker'],Tread:['Sport','Semi slick','Rain V']}
+export const labels=['Front lip','Rear diffuser','Widebody','Side skirts','Hood','Spoiler','Spokes','Sidewalls','Exhaust','Window tint','Headlamps','Underglow','Stripes','Livery','Ride height','Interior','Material','Decals','Tread']
 export type Kit=Record<string,number>
 import {art} from './materials.ts'
 // The cockpit uses a separate interior. Keep dielectric highlights on the exterior film.
@@ -39,6 +41,23 @@ export function blackGlass(m:T.MeshStandardMaterial,tint=0){
   m.clearcoatRoughness=.12
  }
 }
+const treads=new Map<number,T.CanvasTexture>()
+function tread(style:number){
+ const old=treads.get(style)
+ if(old)return old
+ const c=document.createElement('canvas');c.width=256;c.height=1024
+ const ctx=c.getContext('2d')!
+ ctx.fillStyle='#ddd';ctx.fillRect(0,0,256,1024)
+ ctx.fillStyle='#393939'
+ for(const x of style===1?[75,181]:[54,128,202])ctx.fillRect(x-4,0,8,1024)
+ ctx.lineWidth=style===1?4:8;ctx.strokeStyle='#494949'
+ for(let j=-1;j<=32;j++)for(const side of [-1,1]){
+  ctx.beginPath();ctx.moveTo(128+side*114,j*32)
+  ctx.lineTo(128+side*(style===1?84:7),j*32+(style===1?6:28));ctx.stroke()
+ }
+ const t=new T.CanvasTexture(c);t.userData.shared=true;t.wrapT=T.RepeatWrapping;t.anisotropy=4
+ treads.set(style,t);return t
+}
 export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number,id=0){
  const body=root.getObjectByName('Body')!
  const alloy=k.RimColor??[0x7b8591,0xe5eff6,0xd09554,0x323541][rim]
@@ -46,18 +65,20 @@ export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number,i
  if(!(o instanceof T.Mesh))return
  const m=o.material,n=o.name
  if(n.endsWith('Kit')||n==='SideRing'){
- o.visible=!!k[n]&&(n!=='WheelKit'||k[n]===1)&&(n!=='WingKit'||k[n]===1)
+ o.visible=!!k[n]&&(!['WheelKit','WingKit','LipKit','DiffuserKit','SillKit'].includes(n)||k[n]===1)&&(n!=='SideRing'||k[n]<3)
  m.color.set(n==='SideRing'?(k[n]===1?0xeee6d2:0xe2ad44):n==='PipeKit'?(k[n]===1?0x638cfd:0xff8245):n==='WheelKit'?alloy:0x232934)
  if(n==='SideRing')m.metalness=.05
  }
+ if(n==='Rubber'&&k.Tread)m.map=m.bumpMap=tread(k.Tread)
  if(n==='StockWing')o.visible=!k.WingKit
  if(n==='StockSpoke'){o.visible=!k.WheelKit;m.color.set((id===11||id===9)&&!rim&&k.RimColor==null?0xb0bac9:alloy)}
  if(n==='Forged'&&k.RimColor!=null&&/^Wheel_/.test(o.parent?.name||''))m.color.set(k.RimColor)
  if((n==='Coachline'||id===9&&n==='Navy')&&k.Accent!=null){m.color.set(k.Accent);m.emissive.setHex(0)}
  if(n==='Cabin'){m.color.set([0x242833,0xc2844d,0xdf2438,0xf4e9db][k.Cabin||0]);m.metalness=.05}
  if(n==='SmokeGlass'){
-  if(id===9){m.opacity=.26;m.color.setHex(0xced8de);m.metalness=0}
-  else if(m.userData.mirrorInsert||k.Tint===1)m.opacity=[.63,.26,.84][k.Tint||0]
+  if(id===9&&!k.Tint){m.opacity=.26;m.color.setHex(0xced8de);m.metalness=0}
+  else if(m.userData.mirrorInsert)m.opacity=.63
+  else if(k.Tint===1){m.opacity=.18;m.color.setHex(0xc4d6df);m.depthWrite=false}
   else blackGlass(m,k.Tint)
  }
  if(n==='Headlamp'){m.emissive.set([0xb7f2ff,0xff8c0a,0x337aff][k.Lights||0]);m.color.copy(m.emissive)}
@@ -93,6 +114,12 @@ export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number,i
  if(ax>.77&&abs(z)<1.93&&y>.21){
  if(${design}==1 && abs(q-.52)<.095) diffuseColor.rgb=${accent?tint:"vec3(.93,.89,.74)"};
  if(${design}==2 && mod(z+y*1.45, .62)<.22 && y<.77) diffuseColor.rgb=vec3(.015,.022,.04);
+ if(${design}==4 && y<.87){
+   float slash=z-y*1.9;
+   if(abs(slash+1.12)<.37||abs(slash+.56)<.075)diffuseColor.rgb=${accent?tint:"vec3(.015,.022,.036)"};
+   if(abs(slash+1.56)<.032)diffuseColor.rgb=vec3(.93,.88,.78);
+ }
+ if(${k.Decal===3?'true':'false'} && y>.38 && y<.56 && abs(z)<.78 && mod(floor(z/.09)+floor((y-.38)/.09),2.)<1.)diffuseColor.rgb=vec3(.96,.96,.96);
  if(${design}==3 && abs(y-.42)<.098) diffuseColor.rgb=abs(y-.42)<.055?vec3(.04,.11,.32):vec3(.96,.58,.15);
  ${mark?`vec2 panel=vec2(.5-sign(shell.x)*(z-.04)/1.08,(y-.385)/.27);
  if(all(greaterThan(panel,vec2(0.)))&&all(lessThan(panel,vec2(1.)))){
@@ -109,6 +136,7 @@ export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number,i
  }
  }
  })
+ coachwork(body,id,k)
  const c=document.createElement('canvas');c.width=384;c.height=112
  const g=c.getContext('2d')!;g.fillStyle='#f2eddb';g.fillRect(0,0,384,112);g.fillStyle='#111b2d';g.fillRect(0,0,28,112);g.font='900 79px Arial';g.textAlign='center';g.fillText(plate||'ACELAP',204,84,328)
  if(id===11&&(!plate||plate==='ACELAP')){

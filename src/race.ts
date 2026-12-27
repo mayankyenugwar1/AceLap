@@ -13,6 +13,33 @@ export const stages=[3,0,1,2,4,5,6,3,1,4,0,2,5,6,3]
 export function tuneCar(id:number,l:number[]=[]){
  return specs[id].map((v,i)=>i===5?v:v*(1+(l[i]||0)*[.043,.105,.057,.085,.18][i]))
 }
+// Keep the six original tier indices stable in ace.v1 saves.
+export const upgrades=['Engine','Turbo','Suspension','Brakes','Nitrous','Tires','Transmission','Weight reduction','Aero']
+export function setup(id:number,l:number[]=[]){
+ const base=chassis[id]
+ const weight=1-.024*(l[7]||0)
+ return {
+  mass:Math.round(base.mass*weight),weight,
+  spring:base.spring*(1+.055*(l[2]||0)),
+  shiftTime:.095-.013*(l[6]||0),
+  aero:base.aero+.022*(l[8]||0),
+  drag:1+.008*(l[8]||0),
+  traction:1+.047*(l[5]||0),
+  power:1+.024*(l[0]||0)
+ }
+}
+export function performanceStats(id:number,l:number[]){
+ const a=setup(id,l),s=tuneCar(id,l)
+ return [s[0],s[1]*a.power/a.weight,s[2],s[3],s[4],a.traction,a.shiftTime*1000,a.mass,a.aero*100]
+}
+export function buyTier(levels:number[],slot:number,credits:number,expected:number){
+ if(!Number.isInteger(slot)||slot<0||slot>=upgrades.length||levels[slot]!==expected||
+    !Number.isInteger(expected)||expected<0||expected>=3)return credits
+ const price=150*(expected+1)
+ if(credits<price)return credits
+ levels[slot]++
+ return credits-price
+}
 export const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v))
 export type Input={gas:number,turn:number,brake:boolean,nitro:boolean}
 type Path={site?:number,open?:boolean,length:number,pos:(s:number,x?:number)=>{x:number,z:number}}
@@ -47,6 +74,7 @@ class Road {
  }
 }
 export class Driver {
+ build:ReturnType<typeof setup>
  stats:number[];traction=1;splits:number[]=[];reverseUntil=0;id:number;model:number;tank:number
  X=0;Z=0;vx=0;vz=0;heading=0;omega=0;roadAngle=0
  event=0;kind='';force=0;hx=0;hz=0;cool=0;pop=0;curb=0
@@ -79,7 +107,7 @@ export class Driver {
  finish=0;gates=0;last=0;best=Infinity;drift=0;boosting=false;sliding=false;impact=0
  prevX=0;prevZ=0;prevD=0;prevHeading=0;input=0;delta=0;loose=0;reverseWait=0;throttle=0;accel=0;grip=1;side=0;latAccel=0;rollRate=0;pitchRate=0;contact=0
  lane=0;pass=0;gear=1;rpm=900;shift=0;braking=false;combo=1;chain=0;stuck=0;distance=0
- constructor(i:number,m:number){this.id=i;this.model=m;this.stats=specs[m];this.tank=specs[m][4]}
+ constructor(i:number,m:number){this.id=i;this.model=m;this.build=setup(m);this.stats=specs[m];this.tank=specs[m][4]}
  get laps(){return Math.floor(this.gates/8)}
  get speed(){return Math.hypot(this.vx,this.vz)}
  get yaw(){return angle(this.heading-this.roadAngle)}
@@ -98,7 +126,7 @@ export class Race {
  this.road=new Road(track);this.length=track.length;this.mode=mode
  this.cars=Array.from({length:[6,1,1,6,6,1,2,stage===14?6:2][mode]},(_,i)=>{
  const c=new Driver(i,i?mode===7&&i===1?rivalCar(stage):(i+model)%names.length:model)
- if(!i){c.stats=tuneCar(model,levels);c.tank=c.stats[4];c.traction=1+(levels[5]||0)*.047}
+ if(!i){c.stats=tuneCar(model,levels);c.tank=c.stats[4];c.build=setup(model,levels);c.traction=c.build.traction}
  if(mode===7&&i===1){c.stats=tuneCar(c.model,[0,1,2,3,4].map(()=>Math.floor(stage/5)));c.tank=c.stats[4]}
  const slot=mode===6||mode===7&&stage<14?0:[0,3,4,7].includes(mode)?[4,1,2,3,0,5][i]:0
  c.safe=c.d=-Math.floor(slot/2)*7.4-(slot%2)*1.8
@@ -169,7 +197,7 @@ export class Race {
  const rough=road.rough+(edge.rough-road.rough)*outside
  const height=kerb*(.046+.003*Math.sin(d*3))-.02*outside+rough*(.6*Math.sin(2.9*d+x)+.4*Math.sin(6.3*d-x))
  c.travel[i]=height
- const f=18*chassis[c.model].spring,err=height-c.spring[i]
+ const f=18*c.build.spring,err=height-c.spring[i]
  c.rate[i]+=h*(f*f*err-(err>0?1.42:1.69)*f*c.rate[i])
  c.spring[i]+=h*c.rate[i]
  dirt+=outside*.25;curb=Math.max(curb,kerb)
@@ -224,27 +252,27 @@ export class Race {
  const g=c.gear
  if(v>ratios[g]&&g<8)c.gear++
  else if(g>1&&v<ratios[g-1]*.82)c.gear--
- if(c.gear!==g){c.shift=.095;if(c.rpm>4000)c.pop=.112}
+ if(c.gear!==g){c.shift=c.build.shiftTime;if(c.rpm>4000)c.pop=.112}
  }
  const redline=redlines[c.model]
  const idle=900+8*c.model+23*Math.sin(this.time*11+c.model)
  const targetRPM=clamp(idle+v/ratios[c.gear]*(redline-1100),850,redline)
  c.rpm+=(targetRPM-c.rpm)*(1-Math.exp(-h*(c.shift?22:46)))
  const draft=this.cars.some(o=>o!==c&&!o.finish&&o.d>c.d+4&&o.d<c.d+17&&Math.abs(o.x-c.x)<1.6)
- const torque=(1-.255*clamp((v-22)/18,0,1))*cfg.acceleration*(acc/16)**.65*(.92+.13*Math.sin(c.rpm/2530))*(1-.39*Math.sin(Math.PI*c.shift/.095))
+ const torque=c.build.power/c.build.weight*(1-.255*clamp((v-22)/18,0,1))*cfg.acceleration*(acc/16)**.65*(.92+.13*Math.sin(c.rpm/2530))*(1-.39*Math.sin(Math.PI*c.shift/c.build.shiftTime))
  const decel=this.weatherGrip*cfg.braking*brakes/29*(1-.075*Math.abs(c.wheel))
  const braking=stop||u.gas*f<0
  c.pedal+=((braking?Math.abs(u.gas):0)-c.pedal)*(1-Math.exp(-h*24))
  const thrust=braking?Math.sign(u.gas)*decel*c.pedal:u.gas<0?4*u.gas:u.gas*(1-.13*c.loose)*torque
  const boost=c.boostFX*car.boost*(braking||f<1?0:clamp((top+20-v)/6,0,1)*(1-.24*c.loose))
  let drive=(thrust+boost)*grip
- drive-=f*(.009+v*.00094*(draft?.76:1)+rolling+(!u.gas?.021+.032/c.gear:0)+(u.brake?.12:0)+.0027*Math.abs(c.latAccel))
+ drive-=f*(.009+v*.00094*c.build.drag*(draft?.76:1)+rolling+(!u.gas?.021+.032/c.gear:0)+(u.brake?.12:0)+.0027*Math.abs(c.latAccel))
  if(f>top)drive-=Math.min(16,(f-top)*2.6)*(1-c.boostFX)
  if((stop||u.gas*f<0)&&f*(f+drive*h)<=0||!u.gas&&v<.18)drive=-f/h
  c.throttle=clamp(u.gas,0,1);c.accel=drive
  // Axle slip forces with load transfer and combined braking/cornering limits.
  const load=clamp(cfg.rear/wb-drive*.32/(wb*9.81),.42,.68)
- const limit=car.grip*(1+car.aero*clamp((v/top)**2,0,1))*c.traction*(arcade?23.5:profile===1?cfg.lateralLimit:14.7)*grip*Math.sqrt(handling)*Math.sqrt(1-.32*Math.min(1,(drive/decel)**2))
+ const limit=car.grip*(1+c.build.aero*clamp((v/top)**2,0,1))*c.traction*(arcade?23.5:profile===1?cfg.lateralLimit:14.7)*grip*Math.sqrt(handling)*Math.sqrt(1-.32*Math.min(1,(drive/decel)**2))
  const ref=Math.max(v,5)
  const frontSlip=c.delta*clamp(f/5,-1,1)-Math.atan2(l+c.omega*cfg.front,ref)
  const rearSlip=-Math.atan2(l-c.omega*cfg.rear,ref)
@@ -276,7 +304,7 @@ export class Race {
  c.vx=-sin*forward-cos*(l+force*h);c.vz=cos*forward-sin*(l+force*h)
  c.heading=angle(c.heading+c.omega*h)
  c.X+=c.vx*h;c.Z+=c.vz*h;c.distance+=c.speed*h;c.v=forward
- const k=car.spring
+ const k=c.build.spring
  c.rollRate+=h*(190*k*k*(clamp(-force*(.0024+.00065*c.driftFX)/k,-.066,.066)-c.roll)-23*k*c.rollRate)
  c.pitchRate+=h*(165*k*k*(clamp(drive*.0045/k,-.059,.042)-c.pitch)-22*k*c.pitchRate)
  c.roll+=c.rollRate*h;c.pitch+=c.pitchRate*h
@@ -335,7 +363,7 @@ export class Race {
  const r=Math.hypot(dx,dz)
  if(r>=2.19)continue
  const x=r>.00001?dx/r:Math.cos(a.heading),z=r>.00001?dz/r:Math.sin(a.heading)
- const ma=chassis[a.model].mass,mb=chassis[b.model].mass
+ const ma=a.build.mass,mb=b.build.mass
  const p=(2.19-r)/(ma+mb)
  a.X+=p*mb*x;a.Z+=p*mb*z;b.X-=p*ma*x;b.Z-=p*ma*z
  const speed=(b.vx-a.vx)*x+(b.vz-a.vz)*z

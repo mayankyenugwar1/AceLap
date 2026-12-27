@@ -7,7 +7,7 @@ import {living,climateLists} from './living'
 let climate:ReturnType<typeof living>|undefined
 import {mirrors,driverEye} from './cabin'
 import {parts,labels,type Kit} from './workshop'
-import {redlines,tuneCar,rivals,rivalCar,stages} from './race'
+import {redlines,performanceStats,upgrades,buyTier,rivals,rivalCar,stages} from './race'
 import {evening,daylight,raceProbe} from './lighting'
 import {showroomScene,loadRig} from './showroom'
 import './club.css'
@@ -41,7 +41,7 @@ const probes=outdoor.map(map=>raceProbe(renderer,map,night))
 hdr.dispose();env.dispose();pm.dispose()
 let scene=new T.Scene(),cars:ReturnType<typeof vehicle>[]=[],path=circuit(0),race=new Race(path,0,0)
 import {extendedCircuit} from './world.ts'
-const defaults={camera:0,stage:0,kits:names.map(()=>({} as Kit)),plates:names.map(()=>'ACELAP'),levels:names.map(()=>[0,0,0,0,0,0]),finishes:names.map(()=>0),rims:names.map(()=>0),credits:0,xp:0,wins:0,total:0,owned:[0],car:0,track:0,paint:paints.slice(),records:[] as {time:number,track:number,car:number,expanded?:boolean,event?:number}[],points:[0,0,0,0,0,0],round:0,
+const defaults={camera:0,stage:0,kits:names.map(()=>({} as Kit)),plates:names.map(()=>'ACELAP'),levels:names.map(()=>upgrades.map(()=>0)),finishes:names.map(()=>0),rims:names.map(()=>0),credits:0,xp:0,wins:0,total:0,owned:[0],car:0,track:0,paint:paints.slice(),records:[] as {time:number,track:number,car:number,expanded?:boolean,event?:number}[],points:[0,0,0,0,0,0],round:0,
  options:{Camera:0,Drive:0,Boost:0,Drift:0,Minimal:0,Damage:1,Vibration:1,Master:65,Music:0,Engine:86,Tires:84,Nitrous:82,Environment:70,Effects:55,Graphics:2,Time:0,WeatherMode:0,FixedWeather:0,WeatherQuality:2,Reflections:2,Mirrors:2,Vegetation:2,Lighting:2,Resolution:2,PostFX:2,Textures:2,Occlusion:2,AntiAliasing:1,MotionBlur:2,Bloom:2,DrawDistance:2,FPSLimit:0,Shadows:1,Particles:1,Shake:1,Difficulty:1,Handling:0,Assist:1,DriftAssist:70,ShakeStrength:65,Distance:100,FOV:51,Sensitivity:100,Sound:1} as Record<string,number>}
 let data:typeof defaults=JSON.parse(localStorage.getItem('ace.v1')||'null')||structuredClone(defaults)
 data.finishes??=names.map(()=>0);data.rims??=names.map(()=>0)
@@ -53,6 +53,7 @@ for(const key of ['kits','levels','plates','paint','finishes','rims'] as const){
  data[key]??=structuredClone(defaults[key]) as never
  for(let i=data[key].length;i<names.length;i++)data[key][i]=structuredClone(defaults[key][i]) as never
 }
+for(const levels of data.levels)while(levels.length<upgrades.length)levels.push(0)
 let expanded=true,linkRegion=false
 let trial=false,zoom=0
 let shop=0,ownedOnly=false,stage=0,inspect=0
@@ -169,8 +170,8 @@ function garage(next:()=>void){
  const ui=document.createElement('div');ui.id='bay';main.replaceChildren(ui)
  const paintNames=['Metallic','Matte','Gloss','Pearlescent']
  const palettes=['#d6dce5','#505865','#1554bf','#d51f32','#f79725','#fed838','#1a9e69','#733dd5','#171920','#f8f6ed','#12c4de']
- const groups:Record<string,string[]>={Paint:[],Livery:['Vinyl','Decal','Stripes'],'Body kits':['LipKit','ArchKit','SillKit','HoodKit','DiffuserKit','Ride','PipeKit'],Spoilers:['WingKit'],Wheels:['WheelKit','SideRing'],'Brake calipers':[],'Glass & lights':['Tint','Lights','Glow'],Interior:['Cabin','Fabric'],Performance:[]}
- const stats=['Top speed','Acceleration','Handling','Braking','Nitrous','Traction']
+ const groups:Record<string,string[]>={Paint:[],Livery:['Vinyl','Decal','Stripes'],'Body kits':['LipKit','ArchKit','SillKit','HoodKit','DiffuserKit','Ride','PipeKit'],Spoilers:['WingKit'],Wheels:['WheelKit','SideRing','Tread'],'Brake calipers':[],'Glass & lights':['Tint','Lights','Glow'],Interior:['Cabin','Fabric'],Performance:[]}
+ const stats=['Top speed','Acceleration','Handling','Braking','Nitrous','Traction','Shift time','Mass','Aero grip']
  function render(){
  const j=preview,k=data.kits[j],levels=data.levels[j],owned=data.owned.includes(j),collection=page==='Collection'
  const money=(n:number)=>n.toLocaleString('en-US')+' CR'
@@ -217,12 +218,12 @@ function garage(next:()=>void){
   b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i]+'"/></svg>')
  })
  rail.scrollTop=menuOpen;rail.scrollLeft=scrollLeft
- const current=tuneCar(j,levels);current[5]=1+.047*levels[5]
+ const current=performanceStats(j,levels)
  const plus=levels.slice();if(plus[tier]<3)plus[tier]++
- const proposed=tuneCar(j,plus);proposed[5]=1+.047*plus[5]
- const fmtStat=(v:number,i:number)=>i===0?Math.round(v*3.6)+' km/h':i===4?v.toFixed(1)+' s':v.toFixed(2)
+ const proposed=performanceStats(j,plus)
+ const fmtStat=(v:number,i:number)=>i===0?Math.round(v*3.6)+' km/h':i===4?v.toFixed(1)+' s':i===6?Math.round(v)+' ms':i===7?v+' kg':i===8?'+'+v.toFixed(1)+'%':v.toFixed(2)
  perf.innerHTML='<h4>Performance</h4>'+stats.map((name,i)=>{
- const max=[112,33,1.65,51,12,1.18][i],future=page==='Performance'&&i===tier&&levels[i]<3
+ const max=[112,38,1.65,51,12,1.18,100,1950,19][i],future=page==='Performance'&&i===tier&&levels[i]<3
  return '<div class="stat"><div>'+name+'<span>'+fmtStat(current[i],i)+'</span></div><div class="meter"><div style="width:'+Math.min(100,(future?proposed:current)[i]/max*100)+'%"></div><div style="width:'+Math.min(100,current[i]/max*100)+'%"></div></div></div>'
  }).join('')
  add(perf,'Rev engine',()=>rev(j))
@@ -264,14 +265,14 @@ function garage(next:()=>void){
   colorRow(channel)
  }else if(page==='Performance'){
   const line=row()
-  stats.forEach((name,i)=>add(line,name,()=>{tier=i;render()},i===tier))
+  upgrades.forEach((name,i)=>add(line,name,()=>{tier=i;render()},i===tier))
   const level=levels[tier],cost=150*(1+level),r=row('Tier '+level+'/3')
-  const desc=fmtStat(current[tier],tier)+'  \u2192  '+fmtStat(proposed[tier],tier)
+  const desc=stats[tier]+' '+fmtStat(current[tier],tier)+'  \u2192  '+fmtStat(proposed[tier],tier)
   r.append(desc)
   add(r,level===3?'Max tier':'Upgrade / '+money(cost),()=>{
    if(!owned)return note('Purchase this car first')
    if(data.credits<cost)return note('Need '+money(cost-data.credits)+' more')
-   ask(stats[tier]+' / Tier '+(level+1),desc+'   |   '+money(cost),()=>{data.credits-=cost;levels[tier]++;save();render()})
+   ask(upgrades[tier]+' / Tier '+(level+1),desc+'   |   '+money(cost),()=>{data.credits=buyTier(levels,tier,data.credits,level);save();render()})
   },true).disabled=level===3
  }else{
   if(page==='Body kits'){
@@ -281,24 +282,29 @@ function garage(next:()=>void){
    const apply=(code:string)=>{keys.forEach((key,i)=>k[key]=Number(code[i]));poseAt(1.03);update()}
    const equipped=keys.map(key=>k[key]||0).join('')
    add(line,'Stock',()=>apply('00000000'),equipped==='00000000')
+   add(line,'Apex GT',()=>apply('22120113'),equipped==='22120113')
    add(line,['Sprint','Track GT','Vortex R','Blade R','RS Cup','Club 36','Iron GT','Touring','SVX Corsa','E46 Endurance','992 Cup','Divo Sport'][j],()=>apply(style),equipped===style)
   }
   for(const key of groups[page]){
-   if(key==='Tint'&&j===9){row('Clear glass · E46');continue}
+   
    const r=row(labels[Object.keys(parts).indexOf(key)])
    parts[key].forEach((v,i)=>{
-    const b=add(r,key==='Tint'&&j!==9&&i===0?'Black':key==='WheelKit'&&i===2?'Forged '+spokeCount[j]:v,()=>{
-     if(key==='Vinyl'&&i===3&&!data.stage)return note('Defeat Reed to unlock Heritage')
+    const b=add(r,key==='Tint'&&i===0?(j===9?'Original':'Black'):key==='WheelKit'&&i===2?'Forged '+spokeCount[j]:v,()=>{
+     if(key==='Vinyl'&&i===3&&!data.stage)return note('Defeat '+rivals[0]+' to unlock Heritage')
      k[key]=i
+     if(key==='Fabric'||key==='Cabin')inspect=4
+     if(key==='WingKit')poseAt(2.74,-.62)
+     if(key==='Tread')poseAt(2.22,-1.42)
      if(page==='Body kits')poseAt(['PipeKit','DiffuserKit'].includes(key)?key==='PipeKit'&&j===9?-1.57:2.75:['ArchKit','SillKit','Ride'].includes(key)?1.41:.54)
      const scroll=dock.scrollTop;update();get('dock').scrollTop=scroll
     },(k[key]||0)===i);b.dataset.part=key;b.dataset.value=String(i)
+    if(key==='Vinyl'&&i===3&&!data.stage)b.textContent=v+' / '+rivals[0]
    })
   }
   if(page==='Wheels')colorRow('RimColor')
   if(page==='Brake calipers')colorRow('Caliper')
   if(page==='Livery'){
-   const r=row('Plate'),input=document.createElement('input');input.value=data.plates[j];input.maxLength=8;input.setAttribute('aria-label','Number plate');r.append(input)
+   const r=row('Plate'),input=document.createElement('input');input.value=data.plates[j];input.maxLength=8;input.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')r.querySelector('button')?.click()};input.setAttribute('aria-label','Number plate');r.append(input)
    add(r,'Apply plate',()=>{data.plates[j]=input.value.toUpperCase().replace(/[^A-Z0-9 -]/g,'').trim()||'ACELAP';poseAt(3.14);update()})
   }
  }
@@ -308,9 +314,9 @@ function garage(next:()=>void){
  add(foot,inspect===4?'Exterior':'Interior view',()=>{inspect=inspect===4?0:4;zoom=0;render()})
  add(foot,'Photo mode',()=>{ui.classList.add('clean')})
  add(ui,'Exit photo mode',()=>ui.classList.remove('clean'),false,'exitPhoto')
- if(owned)add(foot,next===menu?'Save & equip':'Continue',()=>{data.car=j;save();next()},true,'go')
+ if(owned)add(foot,next===menu?'Save & equip':'Equip & continue',()=>{data.car=j;save();next()},true,'go')
  else add(foot,'Unlock / '+money(specs[j][5]),()=>{
-  if(j===7&&data.stage<3)return note('Win 3 rival races first')
+  if(j===7&&data.stage<3)return note('Defeat '+rivals[2]+' in The Apex List first')
   if(data.credits<specs[j][5])return note('Need '+money(specs[j][5]-data.credits)+' more')
   ask('Unlock '+names[j]+'?',money(specs[j][5]),()=>{data.owned.push(j);data.credits-=specs[j][5];save();render()})
  },true,'go')
