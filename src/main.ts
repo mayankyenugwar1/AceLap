@@ -5,7 +5,7 @@ import {conditions} from './forecast'
 import './world-ui.css'
 import {living,climateLists} from './living'
 let climate:ReturnType<typeof living>|undefined
-import {mirrors} from './cabin'
+import {mirrors,driverEye} from './cabin'
 import {parts,labels,type Kit} from './workshop'
 import {redlines,tuneCar,rivals,rivalCar,stages} from './race'
 import {evening,daylight,raceProbe} from './lighting'
@@ -42,7 +42,7 @@ hdr.dispose();env.dispose();pm.dispose()
 let scene=new T.Scene(),cars:ReturnType<typeof vehicle>[]=[],path=circuit(0),race=new Race(path,0,0)
 import {extendedCircuit} from './world.ts'
 const defaults={camera:0,stage:0,kits:names.map(()=>({} as Kit)),plates:names.map(()=>'ACELAP'),levels:names.map(()=>[0,0,0,0,0,0]),finishes:names.map(()=>0),rims:names.map(()=>0),credits:0,xp:0,wins:0,total:0,owned:[0],car:0,track:0,paint:paints.slice(),records:[] as {time:number,track:number,car:number,expanded?:boolean,event?:number}[],points:[0,0,0,0,0,0],round:0,
- options:{Camera:0,Drive:0,Boost:0,Drift:0,Minimal:0,Damage:1,Vibration:1,Master:65,Music:0,Engine:86,Tires:84,Nitrous:82,Environment:70,Effects:55,Graphics:2,Time:0,WeatherMode:0,FixedWeather:0,WeatherQuality:2,Reflections:2,Vegetation:2,Lighting:2,Resolution:2,PostFX:2,Textures:2,Occlusion:2,AntiAliasing:1,MotionBlur:2,Bloom:2,DrawDistance:2,FPSLimit:0,Shadows:1,Particles:1,Shake:1,Difficulty:1,Handling:0,Assist:1,DriftAssist:70,ShakeStrength:65,Distance:100,FOV:51,Sensitivity:100,Sound:1} as Record<string,number>}
+ options:{Camera:0,Drive:0,Boost:0,Drift:0,Minimal:0,Damage:1,Vibration:1,Master:65,Music:0,Engine:86,Tires:84,Nitrous:82,Environment:70,Effects:55,Graphics:2,Time:0,WeatherMode:0,FixedWeather:0,WeatherQuality:2,Reflections:2,Mirrors:2,Vegetation:2,Lighting:2,Resolution:2,PostFX:2,Textures:2,Occlusion:2,AntiAliasing:1,MotionBlur:2,Bloom:2,DrawDistance:2,FPSLimit:0,Shadows:1,Particles:1,Shake:1,Difficulty:1,Handling:0,Assist:1,DriftAssist:70,ShakeStrength:65,Distance:100,FOV:51,Sensitivity:100,Sound:1} as Record<string,number>}
 let data:typeof defaults=JSON.parse(localStorage.getItem('ace.v1')||'null')||structuredClone(defaults)
 data.finishes??=names.map(()=>0);data.rims??=names.map(()=>0)
 data.stage??=0
@@ -403,7 +403,7 @@ function launch(){
  race=new Race(path,mode,data.car,data.levels[data.car],stage);race.handling=opt.Handling;race.assist=!!opt.Assist;race.sensitivity=opt.Sensitivity/100;race.driftAssist=opt.DriftAssist/100
  gantry=scene.children.filter(o=>o.name==='gridLamp') as typeof gantry
  debris=sparks(scene)
- cars=race.cars.map(c=>{const boss=c.id===1&&mode===7;const car=vehicle(c.model,boss?paints[stage%paints.length]:c.id?paints.filter(v=>v!==data.paint[data.car])[c.id-1]:data.paint[c.model],c.id?0:data.finishes[c.model],c.id?stage%4:data.rims[c.model],boss?{Vinyl:stage%3+1,WingKit:stage%2,WheelKit:1,Stripes:stage%4}:c.id?{}:opt.Damage?data.kits[c.model]:{...data.kits[c.model],Damage:0},boss?rivals[stage]:c.id?'ACELAP':data.plates[c.model]);if(!c.id&&opt.Graphics>=2){if(opt.Bloom)car.chassis.add(car.flare);if(mode!==6&&opt.Reflections>0)car.root.add(car.reflection)};scene.add(car.root);return car})
+ cars=race.cars.map(c=>{const boss=c.id===1&&mode===7;const car=vehicle(c.model,boss?paints[stage%paints.length]:c.id?paints.filter(v=>v!==data.paint[data.car])[c.id-1]:data.paint[c.model],c.id?0:data.finishes[c.model],c.id?stage%4:data.rims[c.model],boss?{Vinyl:stage%3+1,WingKit:stage%2,WheelKit:1,Stripes:stage%4}:c.id?{}:opt.Damage?data.kits[c.model]:{...data.kits[c.model],Damage:0},boss?rivals[stage]:c.id?'ACELAP':data.plates[c.model],true);if(!c.id&&opt.Graphics>=2){if(opt.Bloom)car.chassis.add(car.flare);if(mode!==6&&opt.Reflections>0)car.root.add(car.reflection)};scene.add(car.root);return car})
  exhaust()
  climate=living(scene,path,sun,opt,cars[0].root)
  // Three computes visibility after attenuation. Skip the BRDF for lights
@@ -899,7 +899,7 @@ function drive(dt:number,elapsedFrame:number){
  // Hysteresis keeps detail stable near the frame-time threshold.
  if(average>.032)scene.userData.conserve=true
  else if(average<.022)scene.userData.conserve=false
- const shadowInterval=cam===3&&average>.023?4:scene.userData.conserve?2:1
+ const shadowInterval=cam===3?(average>.023?4:2):scene.userData.conserve?2:1
  renderer.shadowMap.autoUpdate=shadowInterval===1
  if(shadowInterval>1&&(frame%shadowInterval===0||snap))renderer.shadowMap.needsUpdate=true
  cars[0].reflection.visible=state.wet>.12||path.site===0||path.site===3
@@ -931,15 +931,21 @@ function drive(dt:number,elapsedFrame:number){
  rubber(player.root,!!opt.Particles&&p.off<.2&&state.wet<.67&&(p.squeal>.09||p.scrub>.55)&&!snap)
  if(cam===3){
   cars[0].dashboard(p.v<0?-p.speed:p.speed,p.rpm,redlines[p.model],p.gear,-p.delta,p.tank/p.stats[4])
-  if(snap||(frame+1)%(average>.03?20:state.wet>.1?12:[8,5,3,2][opt.Graphics])===0){
+  player.cockpit.userData.rain(dt,state.falling,p.speed,state.motor,opt.WeatherQuality)
+  // Even intervals on odd frames keep rear and shadow passes apart.
+  const mirrorInterval=Math.max([10,6,4,2][opt.Mirrors],average>.03?8:state.wet>.1?6:2)
+  if(snap||(frame+1)%mirrorInterval===0){
    const puddles=scene.userData.puddles,shown=puddles?.visible
    if(puddles)puddles.visible=false
-   try{mirrors(renderer,scene,cars[0].root)}finally{if(puddles)puddles.visible=!!shown}
+   try{mirrors(renderer,scene,cars[0].root,opt.Mirrors)}finally{if(puddles)puddles.visible=!!shown}
   }
  }
  el('#speed').style.visibility=cam===3&&opt.Minimal?'hidden':''
- follow(camera,p,path,origin,cam,dt,clock,opt.Shake*opt.ShakeStrength/100,snap,opt.Distance,opt.FOV,-player.root.rotation.y);snap=false
+ follow(camera,p,path,origin,cam,dt,clock,opt.Shake*opt.ShakeStrength/100,snap,opt.Distance,opt.FOV,-player.root.rotation.y)
+ if(cam===3)driverEye(camera,player.root)
+ snap=false
  hud.classList.toggle('boost',p.boostFX>.12)
+ hud.classList.toggle('driver-view',cam===3)
  dial(p.speed*3.6,p.rpm,redlines[p.model],p.v<-.2?'R':'G'+p.gear,p.tank/p.stats[4])
  const countdown=el('strong')
  const grid=el('#grid')
@@ -1053,8 +1059,8 @@ function tick(now:number){
  cars[0].animate(0,0,false,0,0,0,interior)
  if(interior){
  cars[0].dashboard(0,900,redlines[preview],1,0,1)
- if(frame%5===0)mirrors(renderer,scene,cars[0].root)
- camera.position.set(.32,1.19,-.12);camera.lookAt(.32,.66,2);camera.fov=78
+ if(frame%5===0)mirrors(renderer,scene,cars[0].root,opt.Mirrors)
+ driverEye(camera,cars[0].root)
  }else{
 
  const bay=screen==='Garage',full=bay&&main.querySelector('.clean')

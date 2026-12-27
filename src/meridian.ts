@@ -19,6 +19,7 @@ function batch(source:T.Object3D,id:number){
  // E46 seat bolsters were exported with the exterior stripe material.
  const seat=id===9&&cabin?source.getObjectByName('Cabin') as T.Mesh:undefined
  const inv=source.matrixWorld.clone().invert()
+ const steering:T.BufferGeometry[]=[]
  const batches=new Map<T.Material,T.BufferGeometry[]>()
  source.traverse(o=>{
   if(!(o instanceof T.Mesh))return
@@ -27,6 +28,13 @@ function batch(source:T.Object3D,id:number){
   const g:T.BufferGeometry=o.geometry.clone()
   if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
   g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
+  // Keep the original Blender grip, hub and spokes together, independent of the body.
+  if(source.name==='Body'&&/^(Leather rim|Wheel spoke|Hub)(\.\d+)?$/.test(o.userData.name??o.name)){
+   const colors=new Float32Array(g.attributes.position.count*3)
+   for(let i=0;i<colors.length;i+=3)o.material.color.toArray(colors,i)
+   g.setAttribute('color',new T.BufferAttribute(colors,3))
+   steering.push(g);return
+  }
   cabin?.trim(g,label,o.material.name)
   // Divo's two mirror inserts share SmokeGlass with all four windows.
   let material=o.material
@@ -76,6 +84,18 @@ function batch(source:T.Object3D,id:number){
   const m=new T.Mesh(geometry,material)
   m.name=material.name;m.castShadow=["Paint","SmokeGlass","Rubber","Navy","StockWing"].includes(m.name);rig.add(m)
   parts.forEach(p=>p.dispose())
+ }
+ if(steering.length){
+  const geometry=mergeGeometries(steering)
+  const wheel=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.65}))
+  wheel.name='DriverRim'
+  geometry.computeBoundingBox()
+  geometry.boundingBox!.getCenter(wheel.position)
+  const tilt=Math.atan2(.038*wheel.position.z/.143,.129)
+  geometry.translate(-wheel.position.x,-wheel.position.y,-wheel.position.z).rotateX(-tilt)
+  wheel.rotation.x=tilt
+  rig.add(wheel)
+  steering.forEach(g=>g.dispose())
  }
  cabin?.finish(rig)
  return rig

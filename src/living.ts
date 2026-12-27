@@ -1,3 +1,4 @@
+import {WiperMotor} from './windshield.ts'
 import {Forecast,conditions} from './forecast.ts'
 import * as T from 'three'
 import {climateAudio} from './sound.ts'
@@ -6,7 +7,7 @@ const levels=['Low','Medium','High','Ultra']
 export const climateLists={
  Time:['Cycle','Sunrise','Morning','Afternoon','Sunset','Night'],
  WeatherMode:['Dynamic','Fixed','Clear only'],FixedWeather:conditions,
- WeatherQuality:levels,Reflections:levels,Vegetation:levels,Lighting:levels,Resolution:levels,PostFX:levels,Textures:levels,Occlusion:levels,AntiAliasing:levels,MotionBlur:levels,Bloom:levels,DrawDistance:levels
+ WeatherQuality:levels,Reflections:levels,Mirrors:levels,Vegetation:levels,Lighting:levels,Resolution:levels,PostFX:levels,Textures:levels,Occlusion:levels,AntiAliasing:levels,MotionBlur:levels,Bloom:levels,DrawDistance:levels
 }
 const clamp=T.MathUtils.clamp
 const V=T.Vector3
@@ -134,12 +135,7 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
    'vec3 transformed=vec3(mod(position.x+fall.x,34.)-17.,13.-mod(position.y+fall.y,15.),position.z); transformed.xy+=fall.zw*float(gl_VertexID%2);')
  }
  drops.frustumCulled=false;scene.add(drops)
- const glass=document.createElement('canvas');glass.width=640;glass.height=360
- glass.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;display:none'
- document.body.append(glass)
- const ctx=glass.getContext('2d')!
- ctx.scale(2/3,2/3)
- const beads=Array.from({length:[40,66,98,145][opt.WeatherQuality]},()=>({x:Math.random()*960,y:Math.random()*540,r:1+Math.random()*3}))
+
  const pool=new T.PointLight(0xffd298,0,21,1.65)
  if(opt.Lighting>1)scene.add(pool)
  const local=new T.PointLight(0xffdcaa,0,28,1.7)
@@ -196,7 +192,8 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
  const start=[21,17,7,18,15,12,19,16,10][site]
  const forecast=new Forecast(site,opt.WeatherMode??0,opt.FixedWeather??0)
  let lastPole=NaN,lastPool=NaN
- let time=0,flash=0,inside=0,wiper=0,glassAge=1
+ let time=0,flash=0,inside=0
+ const motor=new WiperMotor()
  const beadsOnPaint={value:0}
  player?.traverse(o=>{
   if(!(o instanceof T.Mesh)||o.name!=='Paint'||opt.WeatherQuality===0)return
@@ -222,8 +219,8 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
  return {
  forecast,
  advance(dt:number){forecast.step(dt)},
- hideGlass(){glass.style.display='none';climateAudio(0,0,0,false,site)},
- dispose(){glass.remove();climateAudio(0,0,0,false,site)},
+ hideGlass(){climateAudio(0,0,0,false,site)},
+ dispose(){climateAudio(0,0,0,false,site)},
  update(dt:number,pos:T.Vector3,speed:number,cockpit:boolean,tunnel:boolean,distance=0){
   scene.userData.updateRoadside?.(pos)
   time+=dt
@@ -239,9 +236,7 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
   beadsOnPaint.value+=((falling*.65+wet*.35)-beadsOnPaint.value)*(1-Math.exp(-dt*.5))
   heat.value=day*(1-cover)*(1-dust)
   flash=strike?.48:flash*Math.exp(-dt*9)
-  const oldSweep=wiper
-  if(falling>.035)wiper+=dt*(1.7+falling*5)
-  const wipe=Math.floor(wiper/Math.PI)!==Math.floor(oldSweep/Math.PI)
+  const wipe=motor.step(dt,falling)
   climateAudio(falling,snow+dust,day,strike,site,wet,speed,cockpit,wipe)
   u.flash.value=flash;u.time.value+=dt*(1+cover*.25);wind.value+=dt*(1+dust)
   fog.color.copy(night).lerp(blue,day).lerp(amber,gold*.77).lerp(grey,cover*.66*day).lerp(amber,dust*.7)
@@ -311,29 +306,7 @@ export function living(scene:T.Scene,path:ReturnType<typeof circuit>,sun:T.Direc
    fall.value.set(time*(dust>.4?14:2)%34,time*(snow>.4?2:dust>.4?.3:22)%15,dust>.4?.87:.065,snow+dust>.4?-.1:-.8)
    geometry.setDrawRange(0,n*2)
   }
-  glass.style.display=cockpit&&falling>.05?'block':'none'
-  glassAge+=dt
-  if(glass.style.display==='block'&&glassAge>=1/30){
-   const delta=Math.min(.1,glassAge-glassAge%(1/30));glassAge%=1/30
-   ctx.clearRect(0,0,960,540)
-   ctx.save();ctx.beginPath();ctx.rect(0,66,960,402);ctx.clip()
-   const sweep=.16+1.29*(.5-.5*Math.cos(wiper))
-   ctx.strokeStyle='rgba(224,244,255,.62)';ctx.lineWidth=1.4;ctx.beginPath()
-   const cos=Math.cos(sweep),sin=Math.sin(sweep)
-   for(const b of beads){
-    b.y=(b.y+delta*(14+b.r*speed*.32))%540
-    const dx=b.x-(b.x<510?170:525),dy=533-b.y
-    if(dx*dx+dy*dy<168100&&Math.abs(dy*cos-dx*sin)<.13074*(dx*cos+dy*sin)){b.y=55+Math.random()*120;b.x=Math.random()*960;continue}
-    if(b.y<59||b.y>475)continue
-    const radius=b.r*(.45+.62*falling);ctx.moveTo(b.x+radius,b.y);ctx.arc(b.x,b.y,radius,0,2.8)
-   }
-   ctx.stroke()
-   for(const base of [170,525]){
-    ctx.beginPath();ctx.moveTo(base,533);ctx.lineTo(base+405*Math.cos(sweep),533-405*Math.sin(sweep));ctx.lineWidth=7;ctx.strokeStyle='#16212b';ctx.stroke()
-   }
-   ctx.restore()
-  }
   const temperature=Math.round([24,34,9,21,23,20,24,19,18][site]+6*Math.sin((hour-8)*Math.PI/12)-rain*4-cover*2-snow*16)
-  return {hour,temperature,grip:forecast.grip,dusk,wet,rain,night:1-day}
+  return {motor,falling,hour,temperature,grip:forecast.grip,dusk,wet,rain,night:1-day}
  }}
 }
