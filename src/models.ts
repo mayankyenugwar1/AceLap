@@ -155,9 +155,14 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  }
  shadow.renderOrder=2;shadow.rotation.x=-Math.PI/2;shadow.material.transparent=true;shadow.material.opacity=.86
  const cockpit=new T.Group();root.add(cockpit)
+ // First-person hands are built lazily with the instrument panel.
+ const arms=new T.Group();arms.name='CockpitDriver';cockpit.add(arms)
  let instruments:ReturnType<typeof trim>|undefined
  function dashboard(...args:Parameters<ReturnType<typeof trim>>){
-  instruments??=trim(cockpit,id,kit.Cabin||0,kit.Fabric||0)
+  if(!instruments){
+   instruments=trim(cockpit,id,kit.Cabin||0,kit.Fabric||0)
+   for(const child of [...cockpit.children])if(child.name.startsWith('Racer '))arms.add(child)
+  }
   instruments(...args)
  }
  const reverse=root.getObjectByName('ReverseLamp') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
@@ -173,6 +178,17 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  Object.assign(patch.material,{map:feather(),depthWrite:false,transparent:true,blending:T.AdditiveBlending})
  }
  const driver=racer(chassis,id)
+ // BMW and Divo supply the steering wheel as part of the driver rig.
+ // Keep that vehicle part visible when the seat is empty.
+ driver.steer(0)
+ const wheel=driver.group.getObjectByName('Racer wheel')
+ if(wheel)chassis.add(wheel)
+ let active=false,near=true
+ function setDriving(value:boolean){
+  active=value
+  driver.group.visible=active&&near&&!cockpit.visible
+  arms.visible=active&&cockpit.visible
+ }
  const lamps=assembly(root,reflection,id)
  const flare=new T.PointLight(0x338bff,0,2.4)
  flare.position.set(0,.36,-2.45)
@@ -191,8 +207,9 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  if(flare.parent){flare.intensity=boost*2+pop;flare.color.setHex(boost>.1?0x338bff:0xff7834)}
  const overrun=pop>0&&boost<.05
  if(overrun)boost=pop*.52
- if(!inside)driver.steer(turn)
  chassis.visible=!inside;cockpit.visible=inside
+ setDriving(active)
+ if(driver.group.visible)driver.steer(turn)
  if(springs){
   const [fl,fr,rl,rr]=springs
   roll+=(fl+rl-fr-rr)/3.68
@@ -228,10 +245,10 @@ export function vehicle(id:number,paint:string,finish=0,rim=0,kit:Kit={},plate="
  if(['Forged','Intake','Graphite'].includes(o.name))medium.push(o)
  })
  const detail=(distance:number,quality:number)=>{
- driver.group.visible=distance<28+quality*6
+ near=distance<28+quality*6
  for(const o of small)o.visible=distance<24+quality*8
  for(const o of medium)o.visible=distance<49+quality*13
  root.visible=root.visible&&distance<245
  }
- animate();return {dashboard,lamps,root,reflection,cockpit,scar,flare,animate,detail,chassis,rear:wheels.filter(w=>w.position.z<0)}
+ animate();return {setDriving,dashboard,lamps,root,reflection,cockpit,scar,flare,animate,detail,chassis,rear:wheels.filter(w=>w.position.z<0)}
 }

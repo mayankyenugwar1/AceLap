@@ -823,6 +823,15 @@ function covered(d:number){
  const phase=(d%path.length+path.length)%path.length
  return path.site===0&&phase>180&&phase<274||path.expanded&&path.site!==4&&path.site!==5&&phase/path.length>.275&&phase/path.length<.34
 }
+// Only timed competition after the start signal can have occupants.
+// Test drive and free drive share the run screen with races.
+function syncDrivers(){
+ const active=screen==='run'&&clock>=0&&!trial&&mode!==2&&!settled&&!race.cars[0]?.finish
+ for(let i=0;i<cars.length;i++){
+  const entry=race.cars[i]
+  cars[i].setDriving(active&&!!entry&&!entry.finish)
+ }
+}
 function drive(dt:number,elapsedFrame:number){
  nowHud+=dt;average+=(dt-average)*(1-Math.exp(-dt*5))
  if(elapsedFrame>0)samples[sampleCount++%samples.length]=elapsedFrame
@@ -859,6 +868,7 @@ function drive(dt:number,elapsedFrame:number){
  }
  }
  const next=p.gear;if(gear!==next)gear=next
+ syncDrivers()
  for(const c of race.cars){
  const car=cars[c.id],root=car.root
  const mix=snap||c.finish?1:clamp(accum*120,0,1)
@@ -1063,6 +1073,7 @@ function tick(now:number){
  camera.lookAt(0,bay?(full?.69:.805-framing*(innerWidth<700?.071:.005)):.974,0);camera.translateX(-distance*(bay?.004:innerWidth<700?.074:.13)*camera.aspect);camera.fov=2*Math.atan(Math.tan(41*Math.PI/360)*framing/distance)*180/Math.PI
  }
  }
+ if(screen!=='run')syncDrivers()
  const p=race.cars[0];audio(screen==='run'?p.speed:-1,opt,p,race.cars,covered(p.d),screen==='Garage'||screen==='intro'||screen==='',screen==='Paused'||screen==='photo',screen==='run'&&cam===3,trial?8:mode===6?7:data.track,preview)
  camera.updateProjectionMatrix();renderer.info.reset();renderer.render(scene,camera);if(screen==='photo')photos.afterRender()
  if(screen==='run'&&opt.Particles&&opt.PostFX>0&&opt.Graphics>0&&(cam!==3||p.boostFX>.01))composite(p.boostFX*(.6+opt.PostFX*.2),camera,cars[0].chassis,cars[0].chassis.visible,opt.MotionBlur,opt.Bloom)
