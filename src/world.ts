@@ -1,3 +1,4 @@
+import {marina} from './marina.ts'
 import {shoreline} from './shoreline.ts'
 import {roadside} from './roadside.ts'
 import {streetLighting,blossom} from './lighting.ts'
@@ -210,18 +211,6 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
     if(i%6===0)add(accent,here(side*9.88,4.5),.32,7,.36,a,1)
    }
   }
-  if(site===4&&d<300){
-   for(const side of [-1,1]){
-    const rise=6+28*((d-150)/150)**2
-    add(0xc05039,here(side*10,rise),.52,.75,2.6,a)
-    if(i%3===0)add(0xdfd5b6,here(side*10,rise/2),.14,rise,.16,a)
-    if(i===8||i===142){
-     add(0xb74331,here(side*10.6,19),2,40,4,a)
-     add(0xffedbc,here(side*10.6,39.3),2.1,.6,4.1,a,1)
-     for(const h of [15,26,36])add(0xbe4937,here(0,h),21,1.6,3,a)
-    }
-   }
-  }
   // Grade-separated crossing with open sightlines under the deck.
   if(i===48&&site!==4&&site!==2){
    add(0x434957,here(0,11),104,1.6,14,a)
@@ -238,14 +227,6 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
    }
   }
  }
- if(site===4&&i%8===0){
-  for(const side of [-1,1]){
-   add(0x283842,here(side*10.14,.72),.12,1.5,.12,a)
-   add(0xc9f1ff,here(side*10.14,1.47),.17,.13,.17,a,1)
-   for(const h of [.48,1.24])add(0x647786,here(side*10.14,h).addScaledVector(t,step*4),.066,.068,step*8.1,a)
-  }
- }
- if(site===4)add(0x797663,here(0,-.37),29,.64,2.6,a)
  if(site===7&&i===0){
  for(const s of [-1,1])add(0x212431,here(s*10,-.1),.42,1,32,a)
 
@@ -266,6 +247,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  const pitch=-Math.asin(t.y)
  if(i%5===0)for(const lane of (index?[0]:[-2.35,2.35]))add(0xb6bfca,here(lane,.012),.108,.017,2.7,a,0,0,pitch)
  for(const s of [-1,1]){
+ if(site!==4){
  add(index?(i%4<2?0xb62926:0xd6d4c9):i%4?0x555964:0xb9b5a8,here(s*7.24,.013),.55,.047,2.08,a,0,0,pitch)
  if(site===7||site===5||site===2){
   add(0xb4b4af,here(s*10.23,.38),.48,.96,2.08,a,20,0,pitch)
@@ -277,6 +259,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  if(i%18===0&&site!==2){
  add(0x273240,here(s*10.5,1.21),.13,2.5,.14,a)
  add(0xeceadb,here(s*10.5,2.33),.45,.42,.16,a,1)
+ }
  }
  const shift=(x:number,y:number,z=0)=>here(s*x,y).addScaledVector(t,z)
  const panel=(x:number,y:number,w:number,h:number,z=0)=>{
@@ -356,7 +339,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
   for(let j=0;j<3;j++)add(0x295443,shift(19,3.2,j*4-4),4,7+j*1.4,4,a,7)
  }
  // Forward-facing signs stand on two posts outside the barrier.
- if(!(site===2&&i>n*.227&&i<n*.35)&&i%48===(s>0?12:36)&&!(site===0&&i>=90&&i<137)&&clear(shift(14.6,0),3.3)){
+ if(site!==4&&!(site===2&&i>n*.227&&i<n*.35)&&i%48===(s>0?12:36)&&!(site===0&&i>=90&&i<137)&&clear(shift(14.6,0),3.3)){
   const y=site===3?5.1:site===0||site===6?6.45:3.45
   for(const dx of [-1.93,1.93])add(0x354455,shift(14.6+dx,y/2-1),.14,y+2,.16,a)
   add(0x182532,shift(14.6,y),6.53,1.48,.24,a)
@@ -378,54 +361,6 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
   for(let j=0;j<3;j++){
    const bulb=new T.Mesh(new T.SphereGeometry(.13,7,5),new T.MeshBasicMaterial())
    bulb.name='signal';bulb.userData.channel=j;bulb.position.copy(shift(10.7,3.89+.41*j,-.19));scene.add(bulb)
-  }
- }
- if(site===4){
-  if(i%10===3&&grow(i,s)&&clear(shift(12.55,0),1)){
-   const h=5.4+Math.sin(i)*1.04
-   add(0xa29989,shift(12.55,.2),1.37,.5,1.37,a,17)
-   add(0x433c2f,shift(12.55,.46),1.21,.08,1.21,a,17)
-   if(!kit.place('Palm',shift(12.55,0),5.3,h,5.3,a+i,0xffffff)){
-   add(0x865739,shift(12.55,h/2-.24),.34,h+1.1,.34,a,17)
-   for(let j=0;j<10;j++){
-    const b=j*2.4+a
-    add(j%2?0x397849:0x529851,shift(12.55,h+j%3*.18).add(new V(Math.cos(b)*1.2,0,-Math.sin(b)*1.2)),3.65,2.1,1.24,b,19,-.16)
-   }
-  }
-  }
-  if(s>0&&i%48===12&&clear(shift(26,0),14)){
-   add(0x72523b,shift(24,.34),20,.32,3.4,a)
-   add(0x73583e,shift(34,.34),3.6,.32,17,a)
-   for(const z of [-7,-3,3,7]){
-    for(const x of [32.6,35.4]){
-     add(0x523e30,shift(x,.12,z),.37,2.3,.37,a,17)
-     add(0xeee5d2,shift(x,1.18,z),.39,.2,.39,a,17)
-    }
-   }
-   for(let x=15;x<=32;x+=3){
-    add(0x977157,shift(x,.51),2.93,.06,3.33,a)
-    for(const z of [-1.48,1.48])add(0x49382a,shift(x,.16,z),.24,2,.24,a)
-   }
-   for(let z=-8;z<=8;z++)add(0x9c8063,shift(34,.51,z),3.56,.05,.89,a)
-  }
-  if(s<0&&i%12===0&&clear(shift(23,0),10)&&reserve(shift(23,0),7.3,9.4,a)){
-   add(0xb9afa3,shift(22,-.22),16,1,20,a)
-   const floors=2+(i/12*7)%4,wall=[0xffd5b4,0xa9e3df,0xffedad,0xe5d4df][floors-2]
-   add(wall,shift(23,floors*1.6-.45),13,floors*3.2+1,18,a)
-   for(let j=0;j<floors;j++){
-    if(j>0){
-    for(const z of [-5,5]){
-     add(0xefe8da,shift(15.5,j*3.2,z),2.35,.16,6.7,a)
-     add(0x46535e,shift(14.38,j*3.2+1,z),.08,.09,6.63,a)
-     for(let u=-3;u<=3;u++)add(0xdedcd4,shift(14.38,j*3.2+.51,z+u),.052,1,.052,a)
-    }
-   }
-   add(0x365064,shift(16.44,1.64+j*3.2),.21,1.9,16,a)
-    add(0xfaf7ed,shift(16.26,3.17+j*3.2),1.39,.24,18.7,a)
-    for(let q=-7;q<=7;q+=2)add(wall,shift(16.2,1.64+j*3.2,q),.37,2.22,.19,a)
-   }
-   add(0xfff7e3,shift(16.15,floors*1.6),1,floors*3.2+1,2.4,a)
-   panel(15.37,3.45,8.5,1.6)
   }
  }
  if((site===1||site===2)&&i%104===(s<0?8:60)&&clear(shift(21,0),9)&&!(site===2&&i>n*.23&&i<n*.36)){
@@ -494,21 +429,11 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  if(i%20===0){
  const change=dir(d).cross(dir(d+26)).y
  if(Math.abs(change)>.34&&Math.sign(change)===s){
+ if(site===4){
+  add(0x374755,here(s*10.4,1.48).addScaledVector(t,.13),.14,1.81,.15,a)
+  add(0x273643,here(s*10.4,2.35).addScaledVector(t,.09),3.56,.62,.14,a)
+ }
  banner(scene,here(s*10.4,2.35),a,s===1?'<<<   <<<':'>>>   >>>',3.5,'#ffd94c')
- }
- }
- if(site===4&&i%6===0){
- if(i%72===0&&s>0&&clear(here(55,0),13)){
- add(0xebe9dd,here(55,.2),4.5,.9,9,a)
- add(0x394657,here(55,.6),4.52,.19,9.1,a)
- add(0xe3dfd6,here(55,1.03).addScaledVector(t,-2),3,.84,3.4,a)
- add(0x243e50,here(55,1.31).addScaledVector(t,-2),3.05,.28,3.46,a)
- add(0xffffff,here(55,6),.18,12,.18,a)
- const sail=new T.BufferGeometry()
- const start=here(55,1.67)
- sail.setFromPoints([start,start.clone().addScaledVector(t,4.05),here(55,11.6)])
- sail.computeVertexNormals()
- const cloth=mesh(scene,sail,0xf5e1c3);cloth.material.side=T.DoubleSide
  }
  }
  if((site===5||site===7)&&i%4===0){
@@ -922,6 +847,7 @@ export function landscape(scene:T.Scene,index:number,path:ReturnType<typeof circ
  if(site===2||site===4){
   shoreline(scene,path,reflections,(p,r,h)=>kit.place('Spire',p,r,h,r,p.x,0x949697))
  }
+ if(site===4)marina(scene,path,add,kit,shops,grow,quality)
  kit.finish()
  shops.finish()
  batches.forEach((list,key)=>{
