@@ -1,0 +1,63 @@
+/* Workshop coordinates follow the 1344 x 756 composition. */
+#bay .word small{display:none}
+#bay .funds svg{width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.4em;color:#c2ced7}
+@media(min-width:981px) and (min-height:540px){
+ #bay{
+  --unit:min(.074405vw,.132275vh);--bar:8.2vh;--foot:6.22vh;--gap:1.93vw;--side:18.6vw;
+  --glass:linear-gradient(112deg,#131b24ed,#19232dc7 60%,#111923db);
+  --border:1px solid #adc6d344;font-size:calc(15 * var(--unit));
+  background:linear-gradient(90deg,#050b145c,transparent 27%,transparent 72%,#070d163d),linear-gradient(#04081038,transparent 38%,#05091414)
+ }
+ #bay :is(.rail,.perf,.dock,.tools,.bar,.foot){backdrop-filter:blur(7px);box-shadow:inset 0 1px #ffffff08,0 4px 18px #02060e4a}
+ #bay :is(.rail,.perf,.dock,.tools){border-radius:8px}
+ #bay button,#bay .cat,#bay .tabs button,#bay .identity>div,#bay .perf h4,#bay .foot button{
+  font-family:var(--copy);font-style:normal;letter-spacing:0;font-weight:400;-webkit-text-stroke:0
+ }
+ #bay button{background:linear-gradient(115deg,#303a4580,#49555e45);border-color:#c7deef32;color:white}
+ #bay button:hover,#bay button:focus-visible{background-color:#69809a73;border-color:#e0faffab}
+ #bay .bar,#bay .foot{background:linear-gradient(105deg,#0e161eef,#1b2229cc,#111a24e8);border-block:var(--border)}
+ #bay .bar{top:2.25vh}
+ #bay .word{font-size:2.2em;letter-spacing:-.045em;font-weight:800;transform:none;line-height:1;margin:0;color:#f2fcff;text-shadow:0 0 9px #78f1ff45}
+ #bay .word:before{margin:0 .08em 0 .1em;transform:skew(-20deg)}
+ #bay .word small{display:block;font:400 .39em/1.1 var(--copy);letter-spacing:.02em;color:#c9d5de;margin:0}
+ #bay .tabs{position:absolute;left:50%;transform:translateX(-50%);gap:0}
+ #bay .tabs button{font-size:1.1em;padding:3px 1.5vw 0;border-bottom:3px solid transparent;background:none}
+ #bay .tabs button:is(.sel,:hover){background:linear-gradient(0deg,#c8142c87,transparent 90%);border-color:#ff394b;box-shadow:0 7px 12px -9px #ff081f}
+ #bay .funds{font-size:1.06em;font-weight:400;-webkit-text-stroke:.025em;padding:.59em .95em}
+ #bay .funds span{border-right:1px solid #98b4c460;padding-right:.82em;margin-right:.33em}
+ #bay .tools{top:10.45vh;border:var(--border);border-top:none;border-radius:0 0 8px 8px;padding:1.18vh .54vw .92vh;background:var(--glass);opacity:1;gap:.36vw}
+ #bay .tools button{padding:0;width:2.15vw;height:3.84vh;font-size:1.14em;background:#7f94aa21}
+ #bay .tools button:nth-child(2){width:5.08vw;font-size:.82em}
+ #bay .rail{top:34.52vh;max-height:48.45vh;padding:0 .96vw .45vh .18vw}
+ #bay .identity{height:10vh;padding:0;gap:.32vw}
+ #bay .identity>div{font-size:1.23em}
+ #bay .identity small{font-size:.665em;letter-spacing:.07em;color:#c0d2db;margin-bottom:.47em;-webkit-text-stroke:0}
+ #bay .identity button{padding:0 .23em;font-size:1.34em;background:none}
+ #bay .cat{height:4.16vh;font-weight:400;font-size:1.06em;padding:0 1vw;background:none;border-radius:0;border-color:#99b6cc27;gap:1.12vw}
+ #bay .cat,#bay .identity>div,#bay .tabs button,#bay .perf h4{-webkit-text-stroke:.015em}
+ #bay .cat svg{width:1.46vw;height:1.46vw}
+ #bay .cat.sel{background:linear-gradient(90deg,#c21028db,#8f142344);box-shadow:inset 2px 0 #ff4e62,inset 0 1px #ff5767aa}
+ #bay .perf{top:24vh;max-height:60.4vh;padding:1.79vh 1.08vw;font-size:calc(11 * var(--unit))}
+ #bay .perf h4{font-size:1.49em;margin-bottom:1.34vh}
+ #bay .perf .stat{height:5.05vh;margin:0;color:#d5dfe6}
+ #bay .stat span{color:white;-webkit-text-stroke:0}
+ #bay .meter{margin-top:.55vh;height:.65vh;background:#a4b5be38;border-radius:1px}
+ #bay .meter:after{inset:0 63% 0 0;background:repeating-linear-gradient(90deg,#adbcc5 0 1px,#16212b 1px 3px)}
+ #bay .meter div:last-child{background:linear-gradient(90deg,#82919e,#f2fbff)}
+ #bay .perf button{height:3.38vh;margin:.6vh 0 0;padding:0;font-size:1.14em}
+ #bay .dock{bottom:10.85vh}
+ #bay .dock.paint{height:12.05vh;padding:1.33vh 0;display:grid;align-content:space-between}
+ #bay .paint .choices{padding:0;gap:.39vw;flex-wrap:nowrap}
+ #bay .paint .choices button{font-size:.79em;height:3.12vh;padding:0 .72vw;border-radius:5px}
+ #bay .paint .choices button.sel:not(.chip),#bay .foot button.go{background:linear-gradient(155deg,#921223,#e4182e);border-color:#fa5567;box-shadow:0 0 13px #ff203750,inset 0 0 4px #ffffff2b}
+ #bay .paint .choices:last-child button.sel:not(.chip){background:#34404c88;border-color:#c7deef32;box-shadow:inset 0 -2px #a1eaff}
+ #bay .paint .choices:last-child>*{width:3.45vw;height:4.36vh;padding:0;border:1px solid #d6e7ff57;border-radius:6px}
+ #bay .paint .choices .chip{background-image:linear-gradient(145deg,#ffffff38,transparent 48%,#02091636 49%,#0002)}
+ #bay .paint .chip.sel{border-color:white;box-shadow:0 0 7px #ddfaff80}
+ #bay .paint .chip.sel:after{border:1px solid #ffffff80;background:#0a1119a6;border-radius:50%;font:1em/1.45 Arial;width:1.45em}
+ #bay input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+ #bay input[type=color]::-webkit-color-swatch{border:none;border-radius:5px}
+ #bay .stat span{font-weight:400}
+ #bay .foot{bottom:2.75vh}
+ #bay .foot button{font-size:.89em;height:4.34vh;padding:0 1.29vw}
+}

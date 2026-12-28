@@ -182,14 +182,27 @@ function swapModel(stock=false){
  const j=preview
  cars=[stock?vehicle(j,paints[j]):vehicle(j,data.paint[j],data.finishes[j],data.rims[j],opt.Damage?data.kits[j]:{...data.kits[j],Damage:0},data.plates[j])]
  scene.add(cars[0].root)
+ workshopGlass(stock)
+}
+function workshopGlass(stock=false){
+ if(preview!==9||(!stock&&data.kits[preview].Tint))return
+ const glass=cars[0].root.getObjectByName("SmokeGlass")
+ if(glass instanceof T.Mesh){glass.material.color.setHex(0x11171a);glass.material.opacity=.49;glass.material.envMapIntensity=.48}
 }
 function garage(next:()=>void){
- panel('Garage');spin=platform.rotation.y=cars[0].root.rotation.y=0
+ panel('Garage')
+ workshopGlass()
+ const wall=scene.getObjectByName('Workshop wall')
+ if(wall)wall.position.set(.085,0,-2.8).applyQuaternion(wall.quaternion)
+ platform.scale.set(1.165,1,1.165)
+ const lights=platform.getObjectByName('Workshop LEDs')
+ if(lights)lights.visible=true
+ spin=platform.rotation.y=cars[0].root.rotation.y=0
  shop=1;inspect=0;zoom=garageZoom=tilt=0;pose=orbit=1.03
  let page='Paint',channel='Body',tier=1
  const ui=document.createElement('div');ui.id='bay';main.replaceChildren(ui)
  const paintNames=['Metallic','Matte','Gloss','Pearlescent']
- const palettes=['#d6dce5','#505865','#1554bf','#d51f32','#f79725','#fed838','#1a9e69','#733dd5','#171920','#f8f6ed','#12c4de']
+ const palettes=['#d6dce5','#505865','#171920','#d51f32','#f79725','#fed838','#1a9e69','#733dd5','#1554bf','#12c4de','#f8f6ed']
  const groups:Record<string,string[]>={Paint:[],Livery:['Vinyl','Decal','Stripes'],'Body kits':['LipKit','ArchKit','SillKit','HoodKit','DiffuserKit','Ride','PipeKit'],Spoilers:['WingKit'],Wheels:['WheelKit','SideRing','Tread'],'Brake calipers':[],'Glass & lights':['Tint','Lights','Glow'],Interior:['Cabin','Fabric'],Performance:[]}
  const stats=['Top speed','Acceleration','Handling','Braking','Nitrous','Traction','Shift time','Mass','Aero grip']
  function render(){
@@ -197,7 +210,7 @@ function garage(next:()=>void){
  const money=(n:number)=>n.toLocaleString('en-US')+' CR'
  const scrollLeft=ui.querySelector('.rail')?.scrollLeft||0
  const menuOpen=ui.querySelector('.rail')?.scrollTop||0
- ui.innerHTML='<div class="bar"><div class="word">ACE<span>LAP</span></div><div class="tabs"></div><div class="funds"></div></div><div class="rail"></div><div class="perf"></div><div class="tools"></div><div class="dock"></div><div class="foot"></div><div class="toast" role="status"></div>'
+ ui.innerHTML='<div class="bar"><div class="word">ACE<span>LAP</span><small>OWN THE TRACK / LEGACY</small></div><div class="tabs"></div><div class="funds"></div></div><div class="rail"></div><div class="perf"></div><div class="tools"></div><div class="dock"></div><div class="foot"></div><div class="toast" role="status"></div>'
  const get=(s:string)=>ui.querySelector<HTMLElement>('.'+s)!
  const note=(s:string)=>{const t=get('toast');t.textContent=s;t.animate([{opacity:1},{opacity:1,offset:.78},{opacity:0}],{duration:2450,fill:'forwards'})}
  function add(parent:HTMLElement,txt:string,action:()=>void,active=false,cls=''){
@@ -227,7 +240,7 @@ function garage(next:()=>void){
  add(tabs,'Upgrades',()=>selectPage('Performance'),page==='Performance')
  add(tabs,'My cars',()=>{ownedOnly=true;if(!owned){preview=data.car;swapModel()}selectPage('Collection')},collection&&ownedOnly)
  add(tabs,'Dealership',()=>{ownedOnly=false;selectPage('Collection')},collection&&!ownedOnly)
- get('funds').innerHTML='<span>'+money(data.credits)+'</span> &nbsp; LV '+(1+Math.floor(data.xp/500))
+ get('funds').innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="15" cy="5" rx="7" ry="3"/><ellipse cx="8" cy="12" rx="7" ry="3"/><path d="M8 7Q15 11 22 7V10Q19 12 16 12Q15 8 8 8ZM16 13Q19 13 22 11V14Q19 16 16 16ZM1 14Q8 18 15 14V17Q8 21 1 17ZM1 18Q8 22 15 18V20Q8 24 1 20Z"/></svg><span>'+money(data.credits)+'</span> &nbsp; LV '+(1+Math.floor(data.xp/500))
  const rail=get('rail'),perf=get('perf'),dock=get('dock'),tools=get('tools'),foot=get('foot')
  const head=document.createElement('div');head.className='identity';rail.append(head)
  add(head,'\u2039',()=>cycle(-1),false,'prev').title='Previous vehicle'
@@ -242,7 +255,7 @@ function garage(next:()=>void){
  const plus=levels.slice();if(plus[tier]<3)plus[tier]++
  const proposed=performanceStats(j,plus)
  const fmtStat=(v:number,i:number)=>i===0?Math.round(v*3.6)+' km/h':i===4?v.toFixed(1)+' s':i===6?Math.round(v)+' ms':i===7?v+' kg':i===8?'+'+v.toFixed(1)+'%':v.toFixed(2)
- perf.innerHTML='<h4>Performance</h4>'+stats.map((name,i)=>{
+ perf.innerHTML='<h4>Performance</h4>'+stats.slice(0,page==='Performance'?9:8).map((name,i)=>{
  const max=[112,38,1.65,51,12,1.18,100,1950,19][i],future=page==='Performance'&&i===tier&&levels[i]<3
  return '<div class="stat"><div>'+name+'<span>'+fmtStat(current[i],i)+'</span></div><div class="meter"><div style="width:'+Math.min(100,(future?proposed:current)[i]/max*100)+'%"></div><div style="width:'+Math.min(100,current[i]/max*100)+'%"></div></div></div>'
  }).join('')
@@ -282,6 +295,7 @@ function garage(next:()=>void){
    })
   }
  }else if(page==='Paint'){
+  dock.classList.add('paint')
   const line=row()
   for(const ch of ['Body','Accent'])add(line,ch,()=>{channel=ch;render()},channel===ch)
   paintNames.forEach((name,i)=>add(line,name,()=>{data.finishes[j]=i;update()},data.finishes[j]===i))
@@ -507,6 +521,7 @@ let finishPhoto:HTMLCanvasElement|undefined
 import {finishCue,prepareFinish,endCue} from './sound'
 import './finish.css'
 import './typography.css'
+import './workshop.css'
 import {guide,cameraKeys,fontLicense} from './guide.ts'
 let peakSpeed=0,settled=false,cupEncore=false
 let finishTick:(dt:number)=>void=()=>{},skipFinish=()=>{}
@@ -1030,7 +1045,7 @@ function tick(now:number){
  else if(rim.parent===scene){
  const startup=screen==='intro',ease=startup&&!skipRequested?Math.pow(1-Math.min(1,elapsed/2.65),3):0
  rim.intensity=28+2*Math.sin(elapsed*.72)
- renderer.toneMappingExposure=1.02-.72*ease
+ renderer.toneMappingExposure=screen==='Garage'&&inspect!==4?.906:1.02-.72*ease
  if(screen===''&&!matchMedia('(prefers-reduced-motion: reduce)').matches)spin+=dt*.021
  platform.rotation.y=cars[0].root.rotation.y=spin
  const interior=screen==='Garage'&&inspect===4
@@ -1044,10 +1059,11 @@ function tick(now:number){
  const bay=screen==='Garage',full=bay&&main.querySelector('.clean')
  pose=bay?pose+(orbit-pose)*(1-Math.exp(-15*dt)):orbit
  garageZoom+=(zoom-garageZoom)*(1-Math.exp(-12*dt))
- const framing=bay?Math.max(3.15,Math.max(5.25,(full?7.8:innerWidth<700?8.3:11.76)/camera.aspect)+garageZoom):Math.max(6.45,13.34/camera.aspect)+ease*.8
- const distance=Math.min(8.68-2.85*Math.max(0,-Math.cos(pose-1.03)),framing)
- camera.position.set(Math.sin(pose)*distance,bay?1.42+tilt:1.55+.18*ease,Math.cos(pose)*distance)
- camera.lookAt(0,bay?(full?.69:.805-framing*(innerWidth<700?.071:.005)):.974,0);camera.translateX(-distance*(bay?.004:innerWidth<700?.074:.13)*camera.aspect);camera.fov=2*Math.atan(Math.tan(41*Math.PI/360)*framing/distance)*180/Math.PI
+ const workshop=bay&&!full&&innerWidth>=981&&innerHeight>=540
+ const framing=bay?Math.max(3.15,Math.max(5.25,(full?7.8:innerWidth<700?8.3:workshop?11.95:11.76)/camera.aspect)+garageZoom):Math.max(6.45,13.34/camera.aspect)+ease*.8
+ const distance=Math.min(8.68-2.85*Math.max(0,-Math.cos(pose-1.03)),framing+(workshop?1.42:0))
+ camera.position.set(Math.sin(pose)*distance,bay?(workshop?1.46:1.42)+tilt:1.55+.18*ease,Math.cos(pose)*distance)
+ camera.lookAt(0,bay?(full?.69:workshop?1.007:.805-framing*(innerWidth<700?.071:.005)):.974,0);camera.translateX(-distance*(bay?(workshop?-.001:.004):innerWidth<700?.074:.13)*camera.aspect);camera.fov=2*Math.atan(Math.tan(41*Math.PI/360)*framing/distance)*180/Math.PI
  }
  }
  if(screen!=='run'&&screen!=='cinema')syncDrivers()
