@@ -52,7 +52,7 @@ export function quay(path:Route){
   }
  }
  const outline=rows.filter((_,i)=>i%2===0).map(row=>row(-11,.12))
- for(const v of outline)push(v,0xb3aa96)
+ for(const v of outline)push(v,0x798672)
  indices.push(...T.ShapeUtils.triangulateShape(outline.map(v=>new T.Vector2(v.x,v.z)),[]).flat())
  band(-14,.155,-10.4,.155,0xccbfaa,0xc8bca8)
  band(10.4,.155,14.7,.155,0xccbfaa,0xc8bca8)
@@ -126,6 +126,7 @@ export function marina(scene:T.Scene,path:Route,add:Add,kit:ReturnType<typeof ro
  }
  const count=Math.ceil(path.length/5)
  const sails:number[]=[]
+ const gardens:T.Vector3[]=[],shore=Array.from({length:count},(_,i)=>path.pos(path.length*i/count))
  const occupied:Lot[]=[]
  const wheel=path.pos(165,81)
  for(let i=0;i<count;i++){
@@ -151,7 +152,23 @@ export function marina(scene:T.Scene,path:Route,add:Add,kit:ReturnType<typeof ro
      }
     }
    }else if(s<0&&i%3===1&&grow(i,s)){
-    kit.place('Scrub',at(-12.8,.145),2.4,1.1,2.6,a+i,0xffffff)
+    kit.place('Scrub',at(-12.8,.145),2.1,.85,2.2,a+i,i%2?0x618341:0x49744b)
+   }
+  }
+  // Fill the wide inner bends with planted courtyards. Space by world distance:
+  // the inside of a hairpin is much shorter than the race line.
+  if(i%2===0&&grow(i,-1)){
+   const p=at(-21-i%5,.12)
+   if(lots.every(b=>distance(b,p)>3.8)&&gardens.every(q=>p.distanceToSquared(q)>49)
+      &&shore.every(q=>p.distanceToSquared(q)>18*18)){
+    gardens.push(p)
+    add(0x8b7964,p.clone().setY(.3),5,.45,5,a,17)
+    add(0x495938,p.clone().setY(.52),4.7,.1,4.7,a,17)
+    kit.place('Palm',p.clone().setY(.54),6,6+i%4,6,a+i,0xfff4dc)
+    for(let j=0;j<4;j++){
+     const b=a+j*Math.PI/2
+     kit.place('Scrub',p.clone().setY(.55).add(new T.Vector3(Math.cos(b)*1.48,0,Math.sin(b)*1.48)),1.6,.88,1.55,b,0x52743f)
+    }
    }
   }
   // Keep the whole pier and its moored yacht clear of the wheel, other berths and bends.
@@ -159,7 +176,7 @@ export function marina(scene:T.Scene,path:Route,add:Add,kit:ReturnType<typeof ro
   const lot={p:path.pos(d,31),u:new T.Vector3(-t.z,0,t.x),t,w:10,r:18,i}
   if(distance(lot,wheel)<29||occupied.some(b=>!separated(lot,b)))continue
   let ok=true
-  for(let j=0;j<count;j++)if(Math.abs(j-i)>4&&Math.abs(j-i)<count-4&&distance(lot,path.pos(path.length*j/count))<17){ok=false;break}
+  for(let j=0;j<count;j++)if(Math.abs(j-i)>4&&Math.abs(j-i)<count-4&&distance(lot,shore[j])<17){ok=false;break}
   if(!ok)continue
   occupied.push(lot)
   add(0x654932,at(23,.24),18,.24,3.4,a)
