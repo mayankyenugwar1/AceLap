@@ -61,3 +61,31 @@
  #bay .foot{bottom:2.75vh}
  #bay .foot button{font-size:.89em;height:4.34vh;padding:0 1.29vw}
 }
+
+/* Side elevation layout for the Apex RS paint workbench. */
+@media(min-width:981px) and (min-height:540px) and (min-aspect-ratio: 3/2){
+ #bay.apexProfile{--bar:6.6vh;--foot:5.15vh; font-size:calc(13.2 * var(--unit))}
+ #bay.apexProfile .tabs button{padding-inline:1.33vw}
+ #bay.apexProfile .bar{top:15.6vh}
+ #bay.apexProfile .word{font-size:2em}
+ #bay.apexProfile .tools{top:22.2vh}
+ #bay.apexProfile .tools button{height:3.15vh}
+ #bay.apexProfile .rail{top:42.1vh}
+ #bay.apexProfile .identity{height:8.14vh}
+ #bay.apexProfile .cat{height:3.44vh}
+ #bay.apexProfile .perf{top:33.35vh;font-size:calc(9.6 * var(--unit))}
+ #bay.apexProfile .perf .stat{height:4.22vh}
+ #bay.apexProfile .meter{height:.52vh;margin-top:.35vh}
+ #bay.apexProfile .perf button{height:2.86vh}
+ #bay.apexProfile .dock.paint{bottom:13.1vh;height:9.95vh;padding:1.05vh 0}
+ #bay.apexProfile .paint .choices button{height:2.7vh;padding-inline:.85vw}
+ #bay.apexProfile .paint .choices:last-child button{padding:0}
+ #bay.apexProfile .paint .choices:last-child>*{height:3.55vh}
+ #bay.apexProfile .foot{bottom:6.5vh}
+ #bay.apexProfile .foot button{height:3.6vh;padding-inline:1.48vw}
+}
+@media(min-width:981px){
+#bay .pearl:after{content:'\2713';pointer-events:none;position:absolute;right:max(13px,1.725vw);transform:translateX(50%);font:700 1.16em Arial;color:#111921}
+#bay .pearl{position:relative;width:fit-content;margin:auto;padding-inline:0}
+
+}

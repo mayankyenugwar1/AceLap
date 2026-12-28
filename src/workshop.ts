@@ -25,7 +25,7 @@ export const parts:Record<string,string[]>={
  LipKit:['Factory','Blade','Canards'],DiffuserKit:['Factory','Venturi','Tunnel'],ArchKit:['Stock','Wide'],SillKit:['Stock','Flared','Track'],HoodKit:['Stock','Extractors'],WingKit:['Factory','GT foil','Delete','Apex GT'],WheelKit:['Factory','Turbine','Forged','Split Y','Cyclone'],SideRing:['Black','White','Gold','Sprint','Endurance'],PipeKit:['Steel','Titanium','Copper'],Tint:['Smoke','Clear','Privacy'],Lights:['Ice','Amber','Blue'],Glow:['Off','Cyan','Red','Violet'],Stripes:['Off','Ivory','Ink','Gold'],Vinyl:['Off','Rally','Shard','Heritage','Velocity'],Ride:['Standard','Low','Raised'],Cabin:['Graphite','Tan','Scarlet','Ivory'],Fabric:['Leather','Carbon','Suede'],Decal:['Standard','Clean','Numbers','Checker'],Tread:['Sport','Semi slick','Rain V']}
 export const labels=['Front lip','Rear diffuser','Widebody','Side skirts','Hood','Spoiler','Spokes','Sidewalls','Exhaust','Window tint','Headlamps','Underglow','Stripes','Livery','Ride height','Interior','Material','Decals','Tread']
 export type Kit=Record<string,number>
-import {art} from './materials.ts'
+import {art,pigment,detail} from './materials.ts'
 // The cockpit uses a separate interior. Keep dielectric highlights on the exterior film.
 export function blackGlass(m:T.MeshStandardMaterial,tint=0){
  m.color.setHex(0x060709)
@@ -70,19 +70,21 @@ export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number,i
  if(n==='SideRing')m.metalness=.05
  }
  if(n==='Rubber'&&k.Tread)m.map=m.bumpMap=tread(k.Tread)
- if(n==='StockWing')o.visible=!k.WingKit
- if(n==='StockSpoke'){o.visible=!k.WheelKit;m.color.set((id===11||id===9)&&!rim&&k.RimColor==null?0xb0bac9:alloy)}
+ if(n==='StockWing')o.visible=id!==4&&!k.WingKit
+ if(n==='StockSpoke'){o.visible=id!==4&&!k.WheelKit;m.color.set((id===11||id===9)&&!rim&&k.RimColor==null?0xb0bac9:alloy)}
  if(n==='Forged'&&k.RimColor!=null&&/^Wheel_/.test(o.parent?.name||''))m.color.set(k.RimColor)
  if((n==='Coachline'||id===9&&n==='Navy')&&k.Accent!=null){m.color.set(k.Accent);m.emissive.setHex(0)}
  if(n==='Cabin'){m.color.set([0x242833,0xc2844d,0xdf2438,0xf4e9db][k.Cabin||0]);m.metalness=.05}
  if(n==='SmokeGlass'){
-  if(id===9&&!k.Tint){m.opacity=.26;m.color.setHex(0xced8de);m.metalness=0}
+  if(id===4&&!k.Tint){blackGlass(m);m.opacity=.61;m.envMapIntensity=.39}
+  else if(id===9&&!k.Tint){m.opacity=.26;m.color.setHex(0xced8de);m.metalness=0}
   else if(m.userData.mirrorInsert)m.opacity=.63
   else if(k.Tint===1){m.opacity=.18;m.color.setHex(0xc4d6df);m.depthWrite=false}
   else blackGlass(m,k.Tint)
  }
  if(n==='Headlamp'){m.emissive.set([0xb7f2ff,0xff8c0a,0x337aff][k.Lights||0]);m.color.copy(m.emissive)}
  if(n==='Paint'){
+ if(id===4&&finish===0){m.metalness=.38;m.roughness=.225;m.clearcoat=1;m.clearcoatRoughness=.11;m.envMapIntensity=1.15}
  if(finish===3){m.iridescence=.47;m.iridescenceIOR=1.45;m.iridescenceThicknessRange=[270,435]}
  {
  const scar=m.userData.scar={value:new T.Vector4(k.dx||0,.51,k.dz||0,k.Damage||0)}
@@ -137,6 +139,16 @@ export function dress(root:T.Group,k:Kit,plate:string,finish:number,rim:number,i
  }
  })
  coachwork(body,id,k)
+ if(id===4){
+  const trim=body.getObjectByName('Coachwork') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  const p=trim.geometry.getAttribute('position'),uv=[]
+  for(let i=0;i<p.count;i++)uv.push(p.getZ(i)*4,(p.getY(i)+p.getX(i))*4)
+  trim.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  const m=trim.material
+  m.map=pigment('twill',.5,.5)
+  detail(m,'twill',.5,.5,.23)
+  m.roughness=.55;m.metalness=.22;m.emissive.setHex(0x0d1015)
+ }
  const c=document.createElement('canvas');c.width=384;c.height=112
  const g=c.getContext('2d')!;g.fillStyle='#f2eddb';g.fillRect(0,0,384,112);g.fillStyle='#111b2d';g.fillRect(0,0,28,112);g.font='900 79px Arial';g.textAlign='center';g.fillText(plate||'ACELAP',204,84,328)
  if(id===11&&(!plate||plate==='ACELAP')){

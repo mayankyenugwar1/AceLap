@@ -48,6 +48,7 @@ class Batch{
 
 export function coachwork(body:T.Object3D,id:number,k:Kit){
  const [y,h,span,z]=decks[id],b=new Batch(),accent=k.Accent??edge
+ if(id===4)apexAero(b,k)
  const wing=k.WingKit||0
  const stock=body.getObjectByName('StockWing') as T.Mesh
  if(stock&&!Array.isArray(stock.material))stock.material.side=T.DoubleSide
@@ -121,6 +122,17 @@ export function wheelTrim(w:T.Group,id:number,k:Kit,alloy:number){
  const s=Math.sign(w.position.x),b=new Batch()
  const face=id===9?.144:id===11?.139:.14
  const at=(r:number,angle:number,x:number):Point=>[s*x,r*Math.cos(angle),r*Math.sin(angle)]
+ if(id===4&&!k.WheelKit){
+  for(let i=0;i<10;i++){
+   const t=i*Math.PI/5
+   b.strip([[.041,.21,.165],[.089,.128,.149],[.177,.061,.122],[.272,.046,.151],[.29,.05,.154]].map(([r,a,x])=>
+    [at(r,t-a,x-.028),at(r,t+a,x-.028),at(r,t+a,x),at(r,t-a,x)]),k.RimColor??(alloy===0xb5bac5?0x363a43:alloy))
+  }
+  b.strip(Array.from({length:7},(_,i)=>{
+   const t=i*Math.PI/3
+   return [at(.011,t,.176),at(.044,t,.176),at(.037,t,.185),at(.011,t,.185)]
+  }),graphite)
+ }
  if(k.WheelKit===3||k.WheelKit===4){
   const split=k.WheelKit===3,n=split?5:8+id%3
   for(let i=0;i<n;i++){
@@ -140,4 +152,42 @@ export function wheelTrim(w:T.Group,id:number,k:Kit,alloy:number){
   }
  }
  b.attach(w,'WheelTrim')
+}
+
+// Factory Apex RS parts use body-local coordinates and share the existing trim batch.
+function apexAero(b:Batch,k:Kit){
+ const weave=0x20232a
+ for(const s of [-1,1]){
+  // Swept intake surround from the sill into the flared rear shoulder.
+  b.strip([[.247,-.446,-.631,1.023],[.282,-.52,-.69,1.042],[.49,-.63,-.79,1.076],
+   [.638,-.673,-.85,1.091],[.712,-.65,-.83,1.089],[.76,-.61,-.76,1.059],[.819,-.506,-.626,.995]].map(([y,a,z,x])=>
+   [[s*.91,y,a],[s*(x-.066),y,a],[s*x,y,z+.032],[s*(x-.012),y,z],[s*.93,y,z]]),weave)
+  for(const y of [.34,.42,.5]){
+   const z=-.516-(y-.26)*.5
+   b.beam([s*.976,y,z+.012],[s*1.041,y+.01,z-.09],.022,.012,black)
+  }
+  if(!k.LipKit){
+   b.strip([[0,2.386],[.67,2.36],[.87,2.28],[.982,2.15],[1.012,1.81]].map(([u,z])=>
+    [[s*u,.105,z],[s*u,.135,z],[s*u,.166,z-.19],[s*u,.11,z-.22]]),weave)
+   for(const y of [.27,.38]){
+    b.strip([[2.192,.77,0],[2.118,.948,.008],[1.97,.99,.024],[1.845,1.02,.079]].map(([z,x,l])=>
+     [[s*(x-.154),y+l,z],[s*x,y+l,z],[s*x,y+l+.016,z],[s*(x-.154),y+l+.028,z]]),black)
+   }
+  }
+  if(!k.WingKit){
+   const x=s*.49
+   b.beam([x,.87,-1.985],[x,.921,-1.985],.123,.196,weave)
+   b.strip([[.895,-2,.067],[1.229,-1.816,.046],[1.35,-1.775,.042],[1.377,-1.833,.06],[1.37,-1.962,.056]].map(([y,z,d],i)=>
+    i<3?[[x-.024,y,z-d],[x+.024,y,z-d],[x+.024,y,z+d],[x-.024,y,z+d]]:
+    [[x-.024,y-d/2,z],[x+.024,y-d/2,z],[x+.024,y+d/2,z],[x-.024,y+d/2,z]]),weave)
+   b.strip([1.005,1.028].map(u=>[[u*s,1.388,-2.168],[u*s,1.415,-1.912],[u*s,1.376,-1.835],
+    [u*s,1.287,-1.87],[u*s,1.257,-2.096],[u*s,1.28,-2.18]]),black)
+  }
+  if(!k.DiffuserKit)b.strip([[-1.83,.963,.18],[-1.935,1.014,.307],[-2.147,.976,.344],[-2.274,.898,.394]].map(([z,x,y])=>
+   [[s*(x-.17),.148,z],[s*x,.118,z],[s*(x+.013),.17,z],[s*(x-.026),y,z],[s*(x-.17),y,z]]),weave)
+ }
+ if(!k.WingKit)b.strip(Array.from({length:17},(_,i)=>{
+  const x=(i-8)*.127,v=1.335+.016*x*x
+  return [[x,v+.035,-2.157],[x,v-.004,-2.088],[x,v-.016,-1.914],[x,v+.014,-1.862],[x,v+.031,-1.993],[x,v+.058,-2.157]]
+ }),weave)
 }

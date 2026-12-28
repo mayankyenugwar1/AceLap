@@ -189,16 +189,16 @@ function workshopGlass(stock=false){
  const glass=cars[0].root.getObjectByName("SmokeGlass")
  if(glass instanceof T.Mesh){glass.material.color.setHex(0x11171a);glass.material.opacity=.49;glass.material.envMapIntensity=.48}
 }
+const workshopAngle=()=>preview===4?Math.PI/2:1.03
 function garage(next:()=>void){
  panel('Garage')
  workshopGlass()
  const wall=scene.getObjectByName('Workshop wall')
- if(wall)wall.position.set(.085,0,-2.8).applyQuaternion(wall.quaternion)
  platform.scale.set(1.165,1,1.165)
  const lights=platform.getObjectByName('Workshop LEDs')
  if(lights)lights.visible=true
  spin=platform.rotation.y=cars[0].root.rotation.y=0
- shop=1;inspect=0;zoom=garageZoom=tilt=0;pose=orbit=1.03
+ shop=1;inspect=0;zoom=garageZoom=tilt=0;pose=orbit=workshopAngle()
  let page='Paint',channel='Body',tier=1
  const ui=document.createElement('div');ui.id='bay';main.replaceChildren(ui)
  const paintNames=['Metallic','Matte','Gloss','Pearlescent']
@@ -207,6 +207,9 @@ function garage(next:()=>void){
  const stats=['Top speed','Acceleration','Handling','Braking','Nitrous','Traction','Shift time','Mass','Aero grip']
  function render(){
  const j=preview,k=data.kits[j],levels=data.levels[j],owned=data.owned.includes(j),collection=page==='Collection'
+ ui.classList.toggle('apexProfile',j===4&&page==='Paint')
+ if(lights)lights.rotation.z=j===4?.56:0
+ if(wall)wall.position.set(j===4?.44:.085,0,-2.8).applyQuaternion(wall.quaternion)
  const money=(n:number)=>n.toLocaleString('en-US')+' CR'
  const scrollLeft=ui.querySelector('.rail')?.scrollLeft||0
  const menuOpen=ui.querySelector('.rail')?.scrollTop||0
@@ -228,11 +231,11 @@ function garage(next:()=>void){
  const update=()=>{save();swapModel();render()}
  const selectPage=(p:string)=>{
   page=p;channel='Body'
-  poseAt(p==='Spoilers'?2.71:p==='Wheels'||p==='Brake calipers'?1.26:p==='Livery'?-1.57:1.03,p==='Wheels'||p==='Brake calipers'?-1.35:0)
+  poseAt(p==='Spoilers'?2.71:p==='Wheels'||p==='Brake calipers'?1.26:p==='Livery'?-1.57:workshopAngle(),p==='Wheels'||p==='Brake calipers'?-1.35:0)
   if(p==='Interior')inspect=4
   render()
  }
- const switchTo=(i:number)=>{preview=i;swapModel();render()}
+ const switchTo=(i:number)=>{const recenter=i===4||preview===4;preview=i;swapModel();if(recenter&&(page==='Paint'||collection))poseAt(workshopAngle());render()}
  const visible=names.map((_,i)=>i).filter(i=>!ownedOnly||data.owned.includes(i))
  const cycle=(d:number)=>switchTo(visible[(visible.indexOf(j)+d+visible.length)%visible.length])
  const tabs=get('tabs')
@@ -275,6 +278,7 @@ function garage(next:()=>void){
  const colorRow=(key:string)=>{
   const line=row(),field=document.createElement('input');field.type='color';field.title='Custom '+key;field.setAttribute('aria-label',field.title)
   const val=key==='Body'?data.paint[j]:k[key]!=null?'#'+k[key].toString(16).padStart(6,'0'):''
+  if(j===4&&key==='Body'&&val===paints[j])line.classList.add('pearl')
   field.value=key==='Body'&&j===9&&val==='#194795'?'#d0d5e0':val||'#eeeeee'
   const set=(v:string)=>{if(key==='RimColor')data.rims[j]=0;if(key==='Body')data.paint[j]=v||paints[j];else if(v)k[key]=parseInt(v.slice(1),16);else delete k[key]}
   for(const v of ['',...palettes]){
@@ -1060,10 +1064,11 @@ function tick(now:number){
  pose=bay?pose+(orbit-pose)*(1-Math.exp(-15*dt)):orbit
  garageZoom+=(zoom-garageZoom)*(1-Math.exp(-12*dt))
  const workshop=bay&&!full&&innerWidth>=981&&innerHeight>=540
- const framing=bay?Math.max(3.15,Math.max(5.25,(full?7.8:innerWidth<700?8.3:workshop?11.95:11.76)/camera.aspect)+garageZoom):Math.max(6.45,13.34/camera.aspect)+ease*.8
+ const profile=workshop&&preview===4&&main.querySelector('#bay.apexProfile')!==null
+ const framing=bay?Math.max(3.15,Math.max(5.25,(full?7.8:innerWidth<700?8.3:profile?12.05:workshop?11.95:11.76)/camera.aspect)+garageZoom):Math.max(6.45,13.34/camera.aspect)+ease*.8
  const distance=Math.min(8.68-2.85*Math.max(0,-Math.cos(pose-1.03)),framing+(workshop?1.42:0))
- camera.position.set(Math.sin(pose)*distance,bay?(workshop?1.46:1.42)+tilt:1.55+.18*ease,Math.cos(pose)*distance)
- camera.lookAt(0,bay?(full?.69:workshop?1.007:.805-framing*(innerWidth<700?.071:.005)):.974,0);camera.translateX(-distance*(bay?(workshop?-.001:.004):innerWidth<700?.074:.13)*camera.aspect);camera.fov=2*Math.atan(Math.tan(41*Math.PI/360)*framing/distance)*180/Math.PI
+ camera.position.set(Math.sin(pose)*distance,bay?(profile?1.65:workshop?1.46:1.42)+tilt:1.55+.18*ease,Math.cos(pose)*distance)
+ camera.lookAt(0,bay?(full?.69:profile?1.24:workshop?1.007:.805-framing*(innerWidth<700?.071:.005)):.974,0);camera.translateX(-distance*(bay?(profile?-.001:workshop?-.001:.004):innerWidth<700?.074:.13)*camera.aspect);camera.fov=2*Math.atan(Math.tan(41*Math.PI/360)*framing/distance)*180/Math.PI
  }
  }
  if(screen!=='run'&&screen!=='cinema')syncDrivers()

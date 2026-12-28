@@ -25,9 +25,20 @@ function batch(source:T.Object3D,id:number){
   if(!(o instanceof T.Mesh))return
   const label=o.userData.name??o.name
   if(cabin&&label==='Seat shelf')return
+  // Apex replaces the old polygonal surround with a continuous duct in coachwork.
+  if(id===4&&/^(Intake lip|Rear brake inlet)(\.|$)/.test(label))return
   const g:T.BufferGeometry=o.geometry.clone()
   if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
   g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
+  if(id===4&&source.name==='Body'){
+   // Blend the hood down into the lights, maintaining the lens and frame as one unit.
+   const p=g.getAttribute('position')
+   for(let i=0;i<p.count;i++){
+    const z=p.getZ(i),y=p.getY(i)
+    if(z>1.73&&y>.37)p.setY(i,y-.068*T.MathUtils.smoothstep(z,1.73,2.26)*T.MathUtils.smoothstep(y,.37,.68))
+    if(y>.87)p.setY(i,y-.047*T.MathUtils.smoothstep(y,.87,1.38))
+   }
+  }
   // Keep the original Blender grip, hub and spokes together, independent of the body.
   if(source.name==='Body'&&/^(Leather rim|Wheel spoke|Hub)(\.\d+)?$/.test(o.userData.name??o.name)){
    const colors=new Float32Array(g.attributes.position.count*3)

@@ -69,3 +69,27 @@ for(let i=0;i<names.length;i++){
  assert.ok(p.finish,names[i])
  console.log(names[i],p.finish.toFixed(2))
 }
+
+// Factory Apex trim, replacement wings, front lips and diffuser combinations.
+for(const WingKit of [0,1,2,3])for(const LipKit of [0,1,2])for(const DiffuserKit of [0,1,2]){
+ const body=new Group()
+ coachwork(body,4,{WingKit,LipKit,DiffuserKit})
+ const geo=body.getObjectByName('Coachwork').geometry
+ assert.ok(geo.attributes.position.array.every(Number.isFinite))
+ geo.computeBoundingBox()
+ const bounds=geo.boundingBox
+ assert.ok(bounds.min.y>.04&&bounds.max.y<1.5&&bounds.max.x<=1.13)
+ if(!WingKit)assert.ok(bounds.max.y>1.4)
+ if(WingKit===2)assert.ok(bounds.max.y<1)
+ if(!LipKit)assert.ok(bounds.max.z>2.35)
+}
+for(const side of [-1,1]){
+ const wheel=new Group()
+ wheel.position.x=side*.92
+ wheelTrim(wheel,4,{},0xb5bac5)
+ const g=wheel.getObjectByName('WheelTrim').geometry
+ g.computeBoundingBox()
+ assert.ok(g.boundingBox.min.x*side>0&&g.boundingBox.max.x*side>0)
+ assert.ok(g.boundingBox.max.y<.31&&g.boundingBox.min.y>-.31)
+}
+console.log('Apex RS: 36 aero combinations and both factory wheel orientations passed')
