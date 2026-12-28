@@ -133,21 +133,37 @@ function choose(){
  modes.slice(0,7).forEach((m,i)=>button(m+(i===3&&data.round?' • Round '+(data.round+1):''),()=>{mode=i;garage(()=>{if(mode===6){launch()}else if(mode===3){data.track=data.round;launch()}else select(launch)})}))
  button('Back',menu)
 }
+import {uprightFrame} from './thumbnail.ts'
 const thumbs=new Map<string,string>()
 function thumbnail(i:number){
  const key=i+data.paint[i]+data.finishes[i]+data.rims[i]+JSON.stringify(data.kits[i])+data.plates[i]
  if(thumbs.has(key))return thumbs.get(key)!
- const temp=new T.Scene(),cam=new T.PerspectiveCamera(30,2.2,.1,25)
- temp.environment=texture;temp.background=new T.Color(0x0d131d)
+ const width=396,height=180
+ const temp=new T.Scene(),cam=new T.PerspectiveCamera(30,width/height,.1,25)
+ temp.environment=texture
  const model=vehicle(i,data.paint[i],data.finishes[i],data.rims[i],data.kits[i],data.plates[i]);temp.add(model.root,new T.HemisphereLight(0xffffff,0x545b67,1.6))
- cam.position.set(4,1.78,3.9);cam.lookAt(0,.66,0)
- const rt=new T.WebGLRenderTarget(220,100,{colorSpace:T.SRGBColorSpace})
- renderer.setRenderTarget(rt);renderer.render(temp,cam)
- const pixels=new Uint8Array(220*100*4);renderer.readRenderTargetPixels(rt,0,0,220,100,pixels)
- renderer.setRenderTarget(null);rt.dispose()
+ // The screen-space glow writes rectangular alpha into transparent previews.
+ const glow=model.root.getObjectByName('Lens scatter')
+ if(glow)glow.visible=false
+ cam.position.set(5.7,2.26,5.4);cam.lookAt(0,.7,0)
+ const rt=new T.WebGLRenderTarget(width,height,{colorSpace:T.SRGBColorSpace})
+ const pixels=new Uint8Array(width*height*4)
+ const previous=renderer.getRenderTarget(),clearColor=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
+ try{
+  renderer.setClearColor(0,0)
+  renderer.setRenderTarget(rt);renderer.render(temp,cam)
+  renderer.readRenderTargetPixels(rt,0,0,width,height,pixels)
+ }finally{
+  renderer.setRenderTarget(previous);renderer.setClearColor(clearColor,alpha);rt.dispose()
+ }
  temp.traverse(o=>{if(o instanceof T.Mesh){if(!o.userData.shared)o.geometry.dispose();if(!o.material.normalMap?.userData.shared)o.material.normalMap?.dispose();if(!o.material.map?.isRenderTargetTexture&&!o.material.map?.userData.shared)o.material.map?.dispose();o.material.dispose()}})
- const canvas=document.createElement('canvas');canvas.width=220;canvas.height=100
- canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels),220,100),0,0)
+ const {image,x,y,scale}=uprightFrame(pixels,width,height)
+ const source=document.createElement('canvas');source.width=width;source.height=height
+ source.getContext('2d')!.putImageData(new ImageData(image,width,height),0,0)
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height
+ const ctx=canvas.getContext('2d')!
+ ctx.fillStyle='#0d131d';ctx.fillRect(0,0,width,height)
+ ctx.drawImage(source,x,y,width*scale,height*scale)
  const url=canvas.toDataURL();if(thumbs.size>32)thumbs.clear();thumbs.set(key,url);return url
 }
 const icons=['M4 12l9-9 8 8-9 9H8z M5 3l8 8 M19 16q-4 6 0 6t0-6','M3 18L12 6h4L7 18z M11 18l9-12h2l-8 12z','M3 16v-5l3-5h12l3 5v5z M5 11h14M4 16v3h3v-3M17 16v3h3v-3','M2 5h20v4H2z M7 10v6m10-6v6M3 17h18','M12 2a10 10 0 1 0 .1 0M12 6a6 6 0 1 0 .1 0M12 6v6l5 2M12 12l-4 4','M12 3a9 9 0 1 0 .1 0M12 9a3 3 0 1 0 .1 0M17 5h5v12h-5z','M3 17l3-11h12l3 11zM8 14l5-5m0 5 3-3','M6 3h5v9l9 2v5H5zM3 22h18','M3 19V4m0 15h18M7 15v-4m5 4V7m5 8V3']
@@ -260,7 +276,10 @@ function garage(next:()=>void){
   for(const i of visible){
    const card=add(dock,'',()=>switchTo(i),i===j)
    card.dataset.car=String(i);card.innerHTML='<img src="'+thumbnail(i)+'" alt=""><span>'+names[i]+'</span><small>'+(data.owned.includes(i)?i===data.car?'Equipped':'Owned':money(specs[i][5]))+'</small>'
-   if(i===j)requestAnimationFrame(()=>dock.scrollLeft=card.offsetLeft-dock.clientWidth/2+card.clientWidth/2)
+   if(i===j)requestAnimationFrame(()=>{
+    const stride=card.offsetWidth+parseFloat(getComputedStyle(dock).columnGap)
+    dock.scrollLeft=Math.max(0,Math.round((card.offsetLeft-(dock.clientWidth-card.offsetWidth)/2)/stride))*stride
+   })
   }
  }else if(page==='Paint'){
   const line=row()

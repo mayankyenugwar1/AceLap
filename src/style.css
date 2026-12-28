@@ -30,7 +30,7 @@ h3{font:italic 950 clamp(21px,2.6vw,48px)/1 Arial;margin:.35em 0;text-transform:
 .ratings progress{display:block;height:9px;margin:.25em 0}
 .fleet{display:flex;position:absolute;bottom:4%;left:12%;width:76%;gap:.75vw}
 .fleet button{display:grid;position:relative;background:#0d131d;overflow:hidden;padding:0;text-align:center;place-items:center;min-width:0;font-size:clamp(9px,.88vw,17px);color:#c8dbe4}
-.fleet img{width:100%;transform:scaleY(-1) skew(10deg);max-height:11vh;object-fit:contain}
+.fleet img{width:100%;transform:skew(10deg);max-height:11vh;object-fit:contain}
 .fleet span{padding:.5em}
 .fleet .chosen{border:2px solid #ff2346;box-shadow:0 0 24px #ff214c72;transform:skew(-10deg) scale(1.07);color:white}
 .fleet button:hover{border-color:cyan}

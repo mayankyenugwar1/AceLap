@@ -46,10 +46,26 @@ main[data-screen=Garage]:has(#bay){background:none;padding:0;overflow:hidden}
 #bay input:not([type]){background:#e5e2db;border:none;padding:.55em;width:9em;text-transform:uppercase;color:#101323;text-align:center;font-weight:900;border-radius:4px}
 #bay .tools{display:flex;gap:.3em;position:absolute;top:calc(var(--bar) + 1.5vh);left:50%;transform:translateX(-50%)}
 #bay .tools button{background:#03040ac7;font-size:.83em;padding:.64em 1em}
-#bay .collection{display:flex;gap:.48em;touch-action:pan-x;scrollbar-width:thin;max-height:24vh}
-#bay .collection button{flex-direction:column;width:12vw;min-width:118px;font-size:.8em;padding:.36em;gap:.3em}
-#bay .collection img{width:100%;height:10vh;object-fit:contain}
-#bay .collection small{margin:.15em;color:white}
+/* Auto height reserves both text rows and the native horizontal scrollbar. */
+#bay .dock.collection{
+ --cards:4;--space:.48em;display:grid;grid-auto-flow:column;
+ grid-auto-columns:calc((100% + var(--space))/var(--cards) - var(--space));
+ gap:var(--space);max-height:none;overflow-x:auto;overflow-y:hidden;
+ touch-action:pan-x;scroll-snap-type:x proximity;scroll-padding-inline:.4em
+}
+#bay .collection button{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;
+ min-width:0;width:100%;padding:.32em;gap:.24em;scroll-snap-align:start;
+ font-size:clamp(11px,.85vw,17px);white-space:normal;text-align:center;line-height:1.16
+}
+#bay .collection img{display:block;width:100%;height:clamp(43px,9.2vh,116px);object-fit:contain;pointer-events:none}
+#bay .collection span{font-weight:700;overflow-wrap:anywhere}
+#bay .collection small{margin:0;font-size:max(10px,.82em);line-height:1.25;color:#fff;letter-spacing:.06em}
+#bay .identity>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1150px){#bay .dock.collection{--cards:3}}
+@media(max-width:860px){#bay .dock.collection{--cards:2}}
+@media(min-width:510px) and (max-width:699px){#bay .dock.collection{--cards:3}}
+@media(max-height:520px){#bay .collection img{height:clamp(29px,9vh,45px)}#bay .collection button{padding:.15em;gap:.12em}}
 #bay .toast{position:absolute;bottom:calc(var(--foot) + 25vh);left:50%;transform:translateX(-50%);background:#08090dee;border-radius:6px;padding:.85em 1.4em;pointer-events:none}
 #bay .toast:empty,#bay .exitPhoto,#bay.clean>*:not(.exitPhoto){display:none}
 #bay.clean{background:none}
@@ -59,6 +75,6 @@ main[data-screen=Garage]:has(#bay){background:none;padding:0;overflow:hidden}
 #bay dialog h3{margin:0;font-size:1.35em}
 #bay dialog>div{display:flex;gap:.5em;margin-top:2em;justify-content:flex-end}
 @media(max-width:980px){#bay{font-size:11px;--side:20vw}#bay .word{margin-right:1vw}#bay .cat{gap:.55em;padding:0 .5em}#bay .choices button{padding:.55em}#bay .identity>div{font-size:1.1em}#bay .choices .chip{width:3.05vw}#bay .perf{padding:.75em}}
-@media(max-width:699px){#bay{--bar:72px;--foot:46px}#bay .bar{flex-wrap:wrap;align-content:center;gap:4px}#bay .word{font-size:19px}#bay .tabs{order:3;height:32px;width:100%;justify-content:space-between}#bay .tabs button{font-size:10px}#bay .rail{top:var(--bar);left:0;right:0;width:auto;display:flex;align-items:center;touch-action:pan-x;border-radius:0}#bay .identity{min-width:150px;padding:0}#bay .identity small{display:none}#bay .cat{width:auto;height:37px}#bay .perf{top:auto;bottom:calc(var(--foot) + 23vh);width:96%;left:2%;display:flex;gap:10px;align-items:center;touch-action:pan-x}#bay h4{display:none}#bay .stat{min-width:107px;margin:0}#bay .perf button{width:auto}#bay .dock{left:2%;right:2%}#bay .choices .chip{width:10vw}#bay .tools{top:calc(var(--bar) + 55px)}#bay .foot button{padding:.75em}#bay .collection button{min-width:102px}}
+@media(max-width:699px){#bay{--bar:72px;--foot:46px}#bay .bar{flex-wrap:wrap;align-content:center;gap:4px}#bay .word{font-size:19px}#bay .tabs{order:3;height:32px;width:100%;justify-content:space-between}#bay .tabs button{font-size:10px}#bay .rail{top:var(--bar);left:0;right:0;width:auto;display:flex;align-items:center;touch-action:pan-x;border-radius:0}#bay .identity{min-width:150px;padding:0}#bay .identity small{display:none}#bay .cat{width:auto;height:37px}#bay .perf{top:auto;bottom:calc(var(--foot) + 23vh);width:96%;left:2%;display:flex;gap:10px;align-items:center;touch-action:pan-x}#bay h4{display:none}#bay .stat{min-width:107px;margin:0}#bay .perf button{width:auto}#bay .dock{left:2%;right:2%}#bay .choices .chip{width:10vw}#bay .tools{top:calc(var(--bar) + 55px)}#bay .foot button{padding:.75em}}
 @media(max-height:520px){#bay{--bar:37px;--foot:38px;font-size:10px}#bay .dock{bottom:42px;max-height:23vh;padding:3px}#bay .tools{top:40px}#bay .cat{height:26px}#bay .identity{padding:.4em 0}#bay .stat{margin-bottom:.6em}}
 
