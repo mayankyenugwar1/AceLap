@@ -114,8 +114,12 @@ function menu(){
  const fromIntro=screen==='intro'
  preview=data.car;if(!fromIntro)showroom();panel('')
  button('Play &rarr;',choose,true);button('Garage',()=>garage(menu));button('The Apex List',apex);button('Select track',()=>select(menu));button('Leaderboard',leader);button('Settings',settings)
- button('How to play',()=>{panel('Controls','<article>'+(opt.Drive?'IJKL':'WASD')+' / Arrows  Drive<br>'+(opt.Drift?'Q':'Space')+'  Drift & recharge<br>'+(opt.Boost?'E':'Shift')+'  Nitro<br>'+['V','B','X'][opt.Camera]+'  Camera  H  Auto / Low / High beams<br>R  Recover   P  Photo mode   F3  Telemetry<br>Esc  Pause  M  Map   Shift+M  Sound<p>Follow the cyan gates. Ease off before bends and steer into the turn. Cross all eight gates in order to count a lap.</p>Gamepad  Left stick, triggers, A drift, B boost.</article>');button('Back',menu)})
- button('Credits',()=>{panel('Credits','<article>AceLap / Original circuits, vehicles and synthesized audio.<p>Built with Three.js, Vite, TypeScript and Web Audio.</p></article>');button('Back',menu)})
+ button('How to play',()=>{
+  panel('Controls',guide(opt))
+  const back=button('<span aria-hidden="true">&larr;</span> Back',menu)
+  back.className='guide-back'
+ })
+ button('Credits',()=>{panel('Credits','<article>AceLap / Original circuits, vehicles and synthesized audio.<p>Built with Three.js, Vite, TypeScript and Web Audio.</p><details class="font-credit"><summary>Barlow &amp; Barlow Semi Condensed / Font license</summary><p></p></details></article>');el('.font-credit p').textContent=fontLicense;button('Back',menu)})
 }
 function apex(){
  panel('The Apex List','<article><small>'+data.stage+' / 15 DEFEATED &nbsp; '+data.xp+' REP</small>'+rivals.map((name,i)=>'<div class="rival '+(i===data.stage?'current':'')+'">'+(15-i)+' &nbsp; '+name+'<span>'+(i<data.stage?'WON':names[rivalCar(i)])+'</span></div>').join('')+'</article>','Build your legacy')
@@ -344,7 +348,7 @@ function leader(){
  panel('Local bests','<article>'+(data.records.length?[...data.records].sort((a,b)=>a.time-b.time).slice(0,20).map(r=>'<p><i>'+fmt(r.time)+'</i> '+(r.event===6?'Drag strip':tracks[r.track]+(r.expanded?' / World':' / Classic')+(r.event===4?' / Sprint':''))+'<br>'+names[r.car]+'</p>').join(''):'Finish a timed event to record a lap.')+'</article>');button('Back',menu)
 }
 function settings(){
- const lists:Record<string,string[]>={...climateLists,FPSLimit:['Unlimited','30','45','60','90','120'],Camera:['V','B','X'],Drive:['WASD','IJKL'],Boost:['Shift','E'],Drift:['Space','Q'],Minimal:['Off','On'],Damage:['Off','On'],Vibration:['Off','On'],Handling:['Arcade','Sport','Simulation-inspired'],Assist:['Off','On'],Graphics:['Low','Medium','High','Ultra'],Difficulty:['Easy','Normal','Hard'],Particles:['Off','Low','High'],Shadows:['Off','Low','High'],Sound:['Off','On'],Shake:['Off','On']}
+ const lists:Record<string,string[]>={...climateLists,FPSLimit:['Unlimited','30','45','60','90','120'],Camera:cameraKeys,Drive:['WASD','IJKL'],Boost:['Shift','E'],Drift:['Space','Q'],Minimal:['Off','On'],Damage:['Off','On'],Vibration:['Off','On'],Handling:['Arcade','Sport','Simulation-inspired'],Assist:['Off','On'],Graphics:['Low','Medium','High','Ultra'],Difficulty:['Easy','Normal','Hard'],Particles:['Off','Low','High'],Shadows:['Off','Low','High'],Sound:['Off','On'],Shake:['Off','On']}
  const cores=navigator.hardwareConcurrency||4
  const memory=(navigator as Navigator & {deviceMemory?:number}).deviceMemory??8
  const pixels=innerWidth*innerHeight*devicePixelRatio**2
@@ -483,6 +487,8 @@ import {finishLabel,photograph,savePhoto} from './finishPhoto'
 let finishPhoto:HTMLCanvasElement|undefined
 import {finishCue,prepareFinish,endCue} from './sound'
 import './finish.css'
+import './typography.css'
+import {guide,cameraKeys,fontLicense} from './guide.ts'
 let peakSpeed=0,settled=false,cupEncore=false
 let finishTick:(dt:number)=>void=()=>{},skipFinish=()=>{}
 const finishLayer=document.createElement('div')
@@ -634,7 +640,7 @@ function press(k:string){
   return
  }
  if(k==='Enter'&&clock<0){clock=0;snap=true}
- if(k==='KeyC'||k===['KeyV','KeyB','KeyX'][opt.Camera]){
+ if(k==='KeyC'||k==='Key'+cameraKeys[opt.Camera]){
   cam=[3,4,5,2,3,1][cam]??3;snap=true;data.camera=cam;save()
   const tag=el('#notice')
   tag.textContent=['CHASE','CLOSE CHASE','HOOD','COCKPIT','FAR CHASE','BUMPER'][cam]
@@ -658,6 +664,7 @@ onkeydown=e=>{
  if(screen==='run')e.preventDefault()
  if(e.repeat)return
  if(screen==='Garage'&&['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();main.querySelector<HTMLButtonElement>(e.code==='ArrowLeft'?'.prev':'.next')?.click();return}
+ if(screen==='Controls'&&e.code==='Escape'){menu();return}
  if(screen==='Garage'&&e.code==='Escape'&&!main.querySelector('dialog')){const ui=el('#bay');if(ui.classList.contains('clean'))ui.classList.remove('clean');else menu();return}
  if(!main.hidden&&['ArrowDown','ArrowUp'].includes(e.code)&&!(e.target instanceof HTMLSelectElement)){
  e.preventDefault();const bs=Array.from(main.querySelectorAll('button'));bs[(Math.max(screen===''?0:-1,bs.indexOf(document.activeElement as HTMLButtonElement))+(e.code==='ArrowUp'?-1:1)+bs.length)%bs.length]?.focus();return
